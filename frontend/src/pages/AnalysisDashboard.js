@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import axios from 'axios';
-import { ArrowLeft, TrendingUp, Copy, Check, Users, Target, Star, Lightbulb, Tag, FileDown, Mail } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Copy, Check, Users, Target, Star, Lightbulb, Tag, FileDown, Mail, ThumbsUp, MessageCircle, Eye, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -552,6 +552,83 @@ const AnalysisDashboard = () => {
             ))}
           </div>
         </motion.div>
+
+        {/* Engagement Metrics */}
+        {analysis.engagement_metrics && (
+          <motion.div
+            {...fadeInUp}
+            whileHover={{ y: -3 }}
+            className="border border-[#E5E7EB] p-6 bg-white mb-6 hover:shadow-lg transition-all duration-300"
+            data-testid="engagement-metrics-card"
+          >
+            <div className="flex items-center space-x-2 mb-6">
+              <Activity className="w-5 h-5 text-[#002FA7]" strokeWidth={1.5} />
+              <h3 className="text-xl font-bold text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+                Engagement Metrics
+              </h3>
+              <span className="px-2 py-1 bg-[#F3F4F6] text-xs text-[#4B5563] rounded-sm">
+                Based on {analysis.engagement_metrics.post_count} posts
+              </span>
+            </div>
+            
+            <div className="grid md:grid-cols-4 gap-6">
+              {/* Average Likes */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.1 }}
+                className="text-center p-4 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm"
+              >
+                <ThumbsUp className="w-8 h-8 text-[#FF3B30] mx-auto mb-3" strokeWidth={1.5} />
+                <p className="text-2xl font-bold text-[#0A0C10] mb-1">{analysis.engagement_metrics.avg_likes.toLocaleString()}</p>
+                <p className="text-xs text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Avg Likes</p>
+                <p className="text-xs text-[#4B5563] mt-1">Total: {analysis.engagement_metrics.total_likes.toLocaleString()}</p>
+              </motion.div>
+
+              {/* Average Comments */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.2 }}
+                className="text-center p-4 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm"
+              >
+                <MessageCircle className="w-8 h-8 text-[#002FA7] mx-auto mb-3" strokeWidth={1.5} />
+                <p className="text-2xl font-bold text-[#0A0C10] mb-1">{analysis.engagement_metrics.avg_comments.toLocaleString()}</p>
+                <p className="text-xs text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Avg Comments</p>
+                <p className="text-xs text-[#4B5563] mt-1">Total: {analysis.engagement_metrics.total_comments.toLocaleString()}</p>
+              </motion.div>
+
+              {/* Average Video Views */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.3 }}
+                className="text-center p-4 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm"
+              >
+                <Eye className="w-8 h-8 text-[#FFD600] mx-auto mb-3" strokeWidth={1.5} />
+                <p className="text-2xl font-bold text-[#0A0C10] mb-1">{analysis.engagement_metrics.avg_video_views.toLocaleString()}</p>
+                <p className="text-xs text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Avg Video Views</p>
+                <p className="text-xs text-[#4B5563] mt-1">Per video post</p>
+              </motion.div>
+
+              {/* Engagement Rate */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.4 }}
+                className="text-center p-4 bg-gradient-to-br from-[#002FA7] to-[#0052FF] rounded-sm"
+              >
+                <TrendingUp className="w-8 h-8 text-white mx-auto mb-3" strokeWidth={1.5} />
+                <p className="text-2xl font-bold text-white mb-1">{analysis.engagement_metrics.engagement_rate}%</p>
+                <p className="text-xs text-white" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Engagement Rate</p>
+                <p className="text-xs text-white/80 mt-1">
+                  {analysis.engagement_metrics.engagement_rate >= 3 ? 'Excellent' : 
+                   analysis.engagement_metrics.engagement_rate >= 1 ? 'Good' : 'Needs Work'}
+                </p>
+              </motion.div>
+            </div>
+          </motion.div>
+        )}
 
         {/* AI Insight & Strategy */}
         <motion.div
