@@ -27,7 +27,7 @@ const AnalysisDashboard = () => {
       return;
     }
     analyzeProfile();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const analyzeProfile = async () => {
     try {
