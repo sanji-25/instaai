@@ -23,6 +23,7 @@ from auth_utils import (
     get_current_user, seed_admin
 )
 from scheduler_utils import scheduler, start_scheduler, shutdown_scheduler, run_scheduled_batch
+from apscheduler.triggers.cron import CronTrigger
 from export_utils import create_excel_export, create_csv_export
 
 ROOT_DIR = Path(__file__).parent
@@ -86,6 +87,15 @@ class ServiceTag(BaseModel):
     name: str
     confidence: str
 
+class EngagementMetrics(BaseModel):
+    avg_likes: float = 0
+    avg_comments: float = 0
+    avg_video_views: float = 0
+    total_likes: int = 0
+    total_comments: int = 0
+    engagement_rate: float = 0
+    post_count: int = 0
+
 class ProfileAnalysis(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -93,6 +103,7 @@ class ProfileAnalysis(BaseModel):
     business_name: str
     category: str
     followers_count: str
+    profile_picture_url: Optional[str] = ""
     interest_level: str
     service_tags: List[ServiceTag]
     target_audience: str
@@ -101,6 +112,7 @@ class ProfileAnalysis(BaseModel):
     business_score: float
     ai_insight: str
     recommendations: List[str]
+    engagement_metrics: Optional[EngagementMetrics] = None
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class MarketGapAnalysis(BaseModel):
@@ -147,6 +159,7 @@ async def fetch_instagram_data(url: str) -> dict:
                     # Extract relevant information
                     bio = user_data.get('biography', '')
                     followers = user_data.get('edge_followed_by', {}).get('count', 0)
+                    profile_picture_url = user_data.get('profile_pic_url_hd', user_data.get('profile_pic_url', ''))
                     
                     # Get recent posts with engagement metrics
                     edges = user_data.get('edge_owner_to_timeline_media', {}).get('edges', [])
@@ -188,6 +201,7 @@ async def fetch_instagram_data(url: str) -> dict:
                     return {
                         'bio': bio,
                         'followers': followers,
+                        'profile_picture_url': profile_picture_url,
                         'captions': ' '.join(captions[:3]),
                         'engagement_metrics': {
                             'avg_likes': round(avg_likes, 2),
@@ -444,6 +458,7 @@ async def analyze_profile(request: AnalyzeRequest):
     """Analyze a single Instagram profile."""
     try:
         profile = request.profile
+        instagram_data = None
         
         # Auto-fetch Instagram data if enabled and fields are empty
         if profile.auto_fetch and profile.url:
@@ -452,15 +467,23 @@ async def analyze_profile(request: AnalyzeRequest):
                 instagram_data = await fetch_instagram_data(profile.url)
                 
                 if instagram_data.get('success'):
-                    # Use fetched data if not manually provided
                     if not profile.bio:
                         profile.bio = instagram_data.get('bio', '')
                     if not profile.captions:
                         profile.captions = instagram_data.get('captions', '')
-                    
                     logging.info(f"Successfully fetched Instagram data: {instagram_data.get('followers', 'N/A')} followers")
         
         analysis = await analyze_profile_with_ai(profile)
+        
+        # Enrich with fetched data
+        if instagram_data and instagram_data.get('success'):
+            analysis.profile_picture_url = instagram_data.get('profile_picture_url', '')
+            fetched_followers = instagram_data.get('followers', 0)
+            if fetched_followers:
+                analysis.followers_count = f"{fetched_followers:,}"
+            metrics = instagram_data.get('engagement_metrics')
+            if metrics:
+                analysis.engagement_metrics = EngagementMetrics(**metrics)
         
         # Store in database
         doc = analysis.model_dump()
@@ -990,7 +1013,10 @@ app.include_router(api_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=[os.environ.get("FRONTEND_URL", "http://localhost:3000")],
+    allow_origins=[
+        os.environ.get("FRONTEND_URL", "http://localhost:3000"),
+        "https://insta-intel-1.preview.emergentagent.com",
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import axios from 'axios';
+import ThemeToggle from '@/components/ThemeToggle';
 import { ArrowLeft, Calendar, Clock, Trash2, Plus, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,34 +76,37 @@ const ScheduledJobsPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-background">
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="border-b border-[#E5E7EB] bg-white/90 backdrop-blur-md sticky top-0 z-50"
+        className="border-b border-border bg-background/90 backdrop-blur-md sticky top-0 z-50"
       >
         <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Button onClick={() => navigate('/')} variant="ghost" className="hover:bg-[#F3F4F6]">
+              <Button onClick={() => navigate('/')} variant="ghost" className="hover:bg-muted">
                 <ArrowLeft className="w-5 h-5" strokeWidth={1.5} />
               </Button>
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 bg-[#002FA7] rounded-sm flex items-center justify-center">
                   <Calendar className="w-6 h-6 text-white" strokeWidth={2} />
                 </div>
-                <h1 className="text-2xl font-bold text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+                <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                   Scheduled Jobs
                 </h1>
               </div>
             </div>
-            <Button
-              onClick={() => setShowCreateForm(!showCreateForm)}
-              className="bg-[#002FA7] hover:bg-[#001F75] text-white"
-            >
-              <Plus className="w-5 h-5 mr-2" />
-              New Job
-            </Button>
+            <div className="flex items-center space-x-3">
+              <ThemeToggle />
+              <Button
+                onClick={() => setShowCreateForm(!showCreateForm)}
+                className="bg-[#002FA7] hover:bg-[#001F75] text-white"
+              >
+                <Plus className="w-5 h-5 mr-2" />
+                New Job
+              </Button>
+            </div>
           </div>
         </div>
       </motion.header>
@@ -112,15 +116,15 @@ const ScheduledJobsPage = () => {
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="border border-[#E5E7EB] p-8 bg-white mb-8"
+            className="border border-border p-8 bg-card mb-8"
           >
-            <h2 className="text-2xl font-bold text-[#0A0C10] mb-6" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+            <h2 className="text-2xl font-bold text-foreground mb-6" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
               Create Scheduled Job
             </h2>
             
             <div className="space-y-6">
               <div>
-                <Label htmlFor="job-name" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+                <Label htmlFor="job-name" className="text-sm font-medium text-foreground mb-2 block">
                   Job Name
                 </Label>
                 <Input
@@ -133,7 +137,7 @@ const ScheduledJobsPage = () => {
               </div>
 
               <div>
-                <Label htmlFor="job-urls" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+                <Label htmlFor="job-urls" className="text-sm font-medium text-foreground mb-2 block">
                   Instagram URLs (one per line)
                 </Label>
                 <Textarea
@@ -147,7 +151,7 @@ const ScheduledJobsPage = () => {
 
               <div className="grid md:grid-cols-2 gap-6">
                 <div>
-                  <Label htmlFor="job-schedule" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+                  <Label htmlFor="job-schedule" className="text-sm font-medium text-foreground mb-2 block">
                     Schedule
                   </Label>
                   <Select value={schedule} onValueChange={setSchedule}>
@@ -163,7 +167,7 @@ const ScheduledJobsPage = () => {
                 </div>
 
                 <div>
-                  <Label htmlFor="job-time" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+                  <Label htmlFor="job-time" className="text-sm font-medium text-foreground mb-2 block">
                     Time
                   </Label>
                   <Input
@@ -188,7 +192,7 @@ const ScheduledJobsPage = () => {
                 <Button
                   onClick={() => setShowCreateForm(false)}
                   variant="outline"
-                  className="border-[#E5E7EB]"
+                  className="border-border"
                 >
                   Cancel
                 </Button>
@@ -200,22 +204,22 @@ const ScheduledJobsPage = () => {
         {loading ? (
           <div className="text-center py-12">
             <div className="w-16 h-16 border-4 border-[#002FA7] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-            <p className="text-[#4B5563]">Loading jobs...</p>
+            <p className="text-muted-foreground">Loading jobs...</p>
           </div>
         ) : jobs.length === 0 ? (
-          <div className="text-center py-12 border border-[#E5E7EB] rounded-sm">
-            <Calendar className="w-16 h-16 text-[#4B5563] mx-auto mb-4" />
-            <h3 className="text-xl font-bold text-[#0A0C10] mb-2">No Scheduled Jobs</h3>
-            <p className="text-[#4B5563] mb-6">Create your first automated batch analysis job</p>
+          <div className="text-center py-12 border border-border rounded-sm">
+            <Calendar className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-foreground mb-2">No Scheduled Jobs</h3>
+            <p className="text-muted-foreground mb-6">Create your first automated batch analysis job</p>
             <Button onClick={() => setShowCreateForm(true)} className="bg-[#002FA7] hover:bg-[#001F75] text-white">
               <Plus className="w-5 h-5 mr-2" />
               Create Job
             </Button>
           </div>
         ) : (
-          <div className="border border-[#E5E7EB] bg-white overflow-hidden">
-            <div className="p-6 border-b border-[#E5E7EB]">
-              <h3 className="text-xl font-bold text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+          <div className="border border-border bg-background overflow-hidden">
+            <div className="p-6 border-b border-border">
+              <h3 className="text-xl font-bold text-foreground" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                 Active Jobs
               </h3>
             </div>
@@ -226,12 +230,12 @@ const ScheduledJobsPage = () => {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: index * 0.05 }}
-                  className="p-6 hover:bg-[#F3F4F6] transition-colors"
+                  className="p-6 hover:bg-muted transition-colors"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h4 className="text-lg font-bold text-[#0A0C10] mb-2">{job.name}</h4>
-                      <div className="flex items-center space-x-6 text-sm text-[#4B5563]">
+                      <h4 className="text-lg font-bold text-foreground mb-2">{job.name}</h4>
+                      <div className="flex items-center space-x-6 text-sm text-muted-foreground">
                         <div className="flex items-center space-x-2">
                           <Calendar className="w-4 h-4" />
                           <span className="capitalize">{job.schedule}</span>
@@ -245,7 +249,7 @@ const ScheduledJobsPage = () => {
                         </div>
                       </div>
                       {job.last_run && (
-                        <div className="mt-2 text-xs text-[#4B5563]">
+                        <div className="mt-2 text-xs text-muted-foreground">
                           Last run: {new Date(job.last_run).toLocaleString()} 
                           {job.last_run_success !== undefined && (
                             <span className="ml-2">
@@ -258,7 +262,7 @@ const ScheduledJobsPage = () => {
                     <Button
                       onClick={() => deleteJob(job.job_id)}
                       variant="ghost"
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
                     >
                       <Trash2 className="w-5 h-5" />
                     </Button>

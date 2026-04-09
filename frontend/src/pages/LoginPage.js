@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/contexts/AuthContext';
+import ThemeToggle from '@/components/ThemeToggle';
 import { LogIn, TrendingUp, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,7 +33,10 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center px-4">
+    <div className="min-h-screen bg-background flex items-center justify-center px-4 relative">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -46,10 +50,10 @@ const LoginPage = () => {
           >
             <TrendingUp className="w-8 h-8 text-white" strokeWidth={2} />
           </motion.div>
-          <h1 className="text-3xl font-bold text-[#0A0C10] mb-2" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+          <h1 className="text-3xl font-bold text-foreground mb-2" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
             Welcome Back
           </h1>
-          <p className="text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+          <p className="text-muted-foreground" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
             Sign in to ThaFam Intelligence
           </p>
         </div>
@@ -58,22 +62,22 @@ const LoginPage = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.1 }}
-          className="border border-[#E5E7EB] p-8 bg-white rounded-sm"
+          className="border border-border p-8 bg-card rounded-sm"
         >
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center space-x-2 p-4 bg-red-50 border border-red-200 rounded-sm"
+                className="flex items-center space-x-2 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-sm"
               >
-                <AlertCircle className="w-5 h-5 text-red-600" />
-                <p className="text-sm text-red-600">{error}</p>
+                <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
+                <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
               </motion.div>
             )}
 
             <div>
-              <Label htmlFor="email" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+              <Label htmlFor="email" className="text-sm font-medium text-foreground mb-2 block">
                 Email Address
               </Label>
               <Input
@@ -89,7 +93,7 @@ const LoginPage = () => {
             </div>
 
             <div>
-              <Label htmlFor="password" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+              <Label htmlFor="password" className="text-sm font-medium text-foreground mb-2 block">
                 Password
               </Label>
               <Input
@@ -122,17 +126,17 @@ const LoginPage = () => {
           </form>
 
           <div className="mt-6 text-center">
-            <p className="text-sm text-[#4B5563]">
+            <p className="text-sm text-muted-foreground">
               Don't have an account?{' '}
-              <Link to="/register" className="text-[#002FA7] font-semibold hover:underline">
+              <Link to="/register" className="text-[#002FA7] dark:text-[#4D8AFF] font-semibold hover:underline">
                 Sign up
               </Link>
             </p>
           </div>
 
-          <div className="mt-4 p-3 bg-[#F3F4F6] rounded-sm">
-            <p className="text-xs text-[#4B5563] mb-1">Demo Credentials:</p>
-            <p className="text-xs font-mono text-[#0A0C10]">admin@thafam.com / admin123</p>
+          <div className="mt-4 p-3 bg-muted rounded-sm">
+            <p className="text-xs text-muted-foreground mb-1">Demo Credentials:</p>
+            <p className="text-xs font-mono text-foreground">admin@thafam.com / admin123</p>
           </div>
         </motion.div>
       </motion.div>
