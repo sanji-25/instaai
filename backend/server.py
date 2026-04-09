@@ -11,6 +11,8 @@ import uuid
 from datetime import datetime, timezone
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 import json
+import aiohttp
+import re
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -31,6 +33,7 @@ class InstagramProfile(BaseModel):
     url: str
     bio: Optional[str] = ""
     captions: Optional[str] = ""
+    auto_fetch: Optional[bool] = True
 
 class AnalyzeRequest(BaseModel):
     profile: InstagramProfile
@@ -74,6 +77,60 @@ class ComparisonAnalysis(BaseModel):
     profile2_analysis: ProfileAnalysis
     market_gap_analysis: MarketGapAnalysis
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Instagram Data Fetching
+async def fetch_instagram_data(url: str) -> dict:
+    """Fetch Instagram profile data from public API."""
+    try:
+        # Extract username from URL
+        username_match = re.search(r'instagram\.com/([^/?]+)', url)
+        if not username_match:
+            return {"error": "Invalid Instagram URL"}
+        
+        username = username_match.group(1)
+        
+        # Instagram public API endpoint
+        api_url = f"https://i.instagram.com/api/v1/users/web_profile_info/?username={username}"
+        
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'x-ig-app-id': '936619743392459',
+            'Accept': 'application/json',
+        }
+        
+        async with aiohttp.ClientSession() as session:
+            async with session.get(api_url, headers=headers, timeout=10) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    user_data = data.get('data', {}).get('user', {})
+                    
+                    # Extract relevant information
+                    bio = user_data.get('biography', '')
+                    followers = user_data.get('edge_followed_by', {}).get('count', 0)
+                    
+                    # Get recent posts captions
+                    edges = user_data.get('edge_owner_to_timeline_media', {}).get('edges', [])
+                    captions = []
+                    for edge in edges[:5]:  # Get last 5 posts
+                        caption_edges = edge.get('node', {}).get('edge_media_to_caption', {}).get('edges', [])
+                        if caption_edges:
+                            caption_text = caption_edges[0].get('node', {}).get('text', '')
+                            if caption_text:
+                                captions.append(caption_text)
+                    
+                    return {
+                        'bio': bio,
+                        'followers': followers,
+                        'captions': ' '.join(captions[:3]),  # First 3 captions
+                        'success': True
+                    }
+                else:
+                    logging.warning(f"Instagram API returned status {response.status}")
+                    return {"error": f"API returned status {response.status}", "success": False}
+    
+    except Exception as e:
+        logging.error(f"Instagram fetch error: {str(e)}")
+        return {"error": str(e), "success": False}
 
 # AI Analysis Engine
 async def analyze_profile_with_ai(profile: InstagramProfile) -> ProfileAnalysis:
@@ -310,7 +367,24 @@ async def root():
 async def analyze_profile(request: AnalyzeRequest):
     """Analyze a single Instagram profile."""
     try:
-        analysis = await analyze_profile_with_ai(request.profile)
+        profile = request.profile
+        
+        # Auto-fetch Instagram data if enabled and fields are empty
+        if profile.auto_fetch and profile.url:
+            if not profile.bio or not profile.captions:
+                logging.info(f"Auto-fetching Instagram data for {profile.url}")
+                instagram_data = await fetch_instagram_data(profile.url)
+                
+                if instagram_data.get('success'):
+                    # Use fetched data if not manually provided
+                    if not profile.bio:
+                        profile.bio = instagram_data.get('bio', '')
+                    if not profile.captions:
+                        profile.captions = instagram_data.get('captions', '')
+                    
+                    logging.info(f"Successfully fetched Instagram data: {instagram_data.get('followers', 'N/A')} followers")
+        
+        analysis = await analyze_profile_with_ai(profile)
         
         # Store in database
         doc = analysis.model_dump()
@@ -354,13 +428,73 @@ async def compare_profiles(request: CompareRequest):
 @api_router.get("/history", response_model=List[ProfileAnalysis])
 async def get_analysis_history():
     """Get recent analysis history."""
-    analyses = await db.profile_analyses.find({}, {"_id": 0}).sort("timestamp", -1).limit(10).to_list(10)
-    
-    for analysis in analyses:
-        if isinstance(analysis['timestamp'], str):
-            analysis['timestamp'] = datetime.fromisoformat(analysis['timestamp'])
-    
-    return analyses
+    try:
+        analyses = await db.profile_analyses.find({}, {"_id": 0}).sort([("timestamp", -1)]).limit(20).to_list(20)
+        
+        for analysis in analyses:
+            if isinstance(analysis.get('timestamp'), str):
+                analysis['timestamp'] = datetime.fromisoformat(analysis['timestamp'])
+        
+        return analyses
+    except Exception as e:
+        logging.error(f"History fetch error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/analytics")
+async def get_analytics():
+    """Get analytics data for dashboard."""
+    try:
+        # Get all analyses
+        all_analyses = await db.profile_analyses.find({}, {"_id": 0}).to_list(1000)
+        
+        if not all_analyses:
+            return {
+                "total_analyses": 0,
+                "category_distribution": {"B2B": 0, "B2C": 0},
+                "average_score": 0,
+                "interest_levels": {"High": 0, "Medium": 0, "Low": 0},
+                "trending_services": [],
+                "recent_analyses": []
+            }
+        
+        # Calculate metrics
+        total = len(all_analyses)
+        b2b_count = sum(1 for a in all_analyses if a.get('category') == 'B2B')
+        b2c_count = total - b2b_count
+        
+        avg_score = sum(a.get('business_score', 0) for a in all_analyses) / total if total > 0 else 0
+        
+        # Interest levels
+        interest_counts = {"High": 0, "Medium": 0, "Low": 0}
+        for a in all_analyses:
+            level = a.get('interest_level', 'Low')
+            interest_counts[level] = interest_counts.get(level, 0) + 1
+        
+        # Trending services
+        service_counts = {}
+        for a in all_analyses:
+            for tag in a.get('service_tags', []):
+                service_name = tag.get('name')
+                if service_name:
+                    service_counts[service_name] = service_counts.get(service_name, 0) + 1
+        
+        trending = sorted(service_counts.items(), key=lambda x: x[1], reverse=True)[:8]
+        trending_services = [{"name": name, "count": count} for name, count in trending]
+        
+        # Recent analyses (last 10)
+        recent = sorted(all_analyses, key=lambda x: x.get('timestamp', ''), reverse=True)[:10]
+        
+        return {
+            "total_analyses": total,
+            "category_distribution": {"B2B": b2b_count, "B2C": b2c_count},
+            "average_score": round(avg_score, 1),
+            "interest_levels": interest_counts,
+            "trending_services": trending_services,
+            "recent_analyses": recent
+        }
+    except Exception as e:
+        logging.error(f"Analytics error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Include the router in the main app
 app.include_router(api_router)

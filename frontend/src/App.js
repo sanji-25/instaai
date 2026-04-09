@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import AnalysisDashboard from './pages/AnalysisDashboard';
 import ComparisonDashboard from './pages/ComparisonDashboard';
+import AnalyticsDashboard from './pages/AnalyticsDashboard';
 
 function App() {
   return (
@@ -13,6 +14,7 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/analysis" element={<AnalysisDashboard />} />
           <Route path="/comparison" element={<ComparisonDashboard />} />
+          <Route path="/analytics" element={<AnalyticsDashboard />} />
         </Routes>
       </BrowserRouter>
     </div>

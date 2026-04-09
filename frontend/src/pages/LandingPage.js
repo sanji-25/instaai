@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, TrendingUp, Target, Zap, Sparkles } from 'lucide-react';
+import { ArrowRight, TrendingUp, Target, Zap, Sparkles, BarChart3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -110,10 +110,21 @@ const LandingPage = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.3 }}
-              className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]"
-              style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}
+              className="flex items-center space-x-4"
             >
-              Business Intel API
+              <Link to="/analytics">
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="flex items-center space-x-2 px-4 py-2 bg-[#002FA7] text-white rounded-sm hover:bg-[#001F75] transition-colors"
+                >
+                  <BarChart3 className="w-4 h-4" />
+                  <span className="text-sm font-semibold">Analytics</span>
+                </motion.button>
+              </Link>
+              <div className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+                Business Intel API
+              </div>
             </motion.div>
           </div>
         </div>

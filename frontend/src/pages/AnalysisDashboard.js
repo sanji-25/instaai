@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import axios from 'axios';
-import { ArrowLeft, TrendingUp, Copy, Check, Users, Target, Star, Lightbulb, Tag } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Copy, Check, Users, Target, Star, Lightbulb, Tag, FileDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -14,6 +16,7 @@ const AnalysisDashboard = () => {
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const profile = location.state?.profile;
   const { scrollYProgress } = useScroll();
   const headerOpacity = useTransform(scrollYProgress, [0, 0.1], [1, 0.95]);
@@ -44,6 +47,163 @@ const AnalysisDashboard = () => {
     navigator.clipboard.writeText(jsonData);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const downloadPDF = async () => {
+    if (!analysis) return;
+    
+    try {
+      setDownloadingPdf(true);
+      
+      // Create PDF
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 20;
+      let yPos = margin;
+      
+      // Title
+      pdf.setFontSize(24);
+      pdf.setTextColor(10, 12, 16);
+      pdf.text('Business Intelligence Report', margin, yPos);
+      yPos += 15;
+      
+      // Business Name and Category
+      pdf.setFontSize(18);
+      pdf.text(analysis.business_name, margin, yPos);
+      
+      // Category Badge
+      pdf.setFontSize(10);
+      if (analysis.category === 'B2B') {
+        pdf.setFillColor(0, 47, 167);
+        pdf.setTextColor(255, 255, 255);
+      } else {
+        pdf.setFillColor(255, 214, 0);
+        pdf.setTextColor(10, 12, 16);
+      }
+      pdf.rect(margin + 80, yPos - 5, 15, 6, 'F');
+      pdf.text(analysis.category, margin + 82, yPos);
+      yPos += 12;
+      
+      // URL
+      pdf.setFontSize(9);
+      pdf.setTextColor(75, 85, 99);
+      pdf.text(analysis.url, margin, yPos);
+      yPos += 8;
+      
+      // Followers
+      pdf.text(`${analysis.followers_count} followers`, margin, yPos);
+      yPos += 15;
+      
+      // Business Score
+      pdf.setFontSize(12);
+      pdf.setTextColor(10, 12, 16);
+      pdf.text('BUSINESS SCORE', margin, yPos);
+      pdf.setFontSize(32);
+      const scoreColor = analysis.business_score >= 7 ? [0, 166, 81] : analysis.business_score >= 5 ? [255, 214, 0] : [255, 59, 48];
+      pdf.setTextColor(...scoreColor);
+      pdf.text(`${analysis.business_score}/10`, margin, yPos + 12);
+      yPos += 25;
+      
+      // Services
+      pdf.setFontSize(12);
+      pdf.setTextColor(10, 12, 16);
+      pdf.text('IDENTIFIED SERVICES', margin, yPos);
+      yPos += 8;
+      pdf.setFontSize(10);
+      pdf.setTextColor(75, 85, 99);
+      analysis.service_tags.forEach((tag, i) => {
+        if (yPos > pageHeight - 30) {
+          pdf.addPage();
+          yPos = margin;
+        }
+        pdf.text(`• ${tag.name} (${tag.confidence})`, margin + 5, yPos);
+        yPos += 6;
+      });
+      yPos += 10;
+      
+      // Target Audience
+      pdf.setFontSize(12);
+      pdf.setTextColor(10, 12, 16);
+      pdf.text('TARGET AUDIENCE', margin, yPos);
+      yPos += 8;
+      pdf.setFontSize(10);
+      pdf.setTextColor(75, 85, 99);
+      const audienceLines = pdf.splitTextToSize(analysis.target_audience, pageWidth - 2 * margin);
+      pdf.text(audienceLines, margin, yPos);
+      yPos += (audienceLines.length * 6) + 10;
+      
+      // Content Themes
+      if (yPos > pageHeight - 40) {
+        pdf.addPage();
+        yPos = margin;
+      }
+      pdf.setFontSize(12);
+      pdf.setTextColor(10, 12, 16);
+      pdf.text('CONTENT THEMES', margin, yPos);
+      yPos += 8;
+      pdf.setFontSize(10);
+      pdf.text(analysis.content_themes.join(', '), margin, yPos);
+      yPos += 15;
+      
+      // Keywords
+      if (yPos > pageHeight - 30) {
+        pdf.addPage();
+        yPos = margin;
+      }
+      pdf.setFontSize(12);
+      pdf.setTextColor(10, 12, 16);
+      pdf.text('EXTRACTED KEYWORDS', margin, yPos);
+      yPos += 8;
+      pdf.setFontSize(10);
+      pdf.setTextColor(75, 85, 99);
+      pdf.text(analysis.keywords.join(', '), margin, yPos);
+      yPos += 15;
+      
+      // AI Insight
+      if (yPos > pageHeight - 50) {
+        pdf.addPage();
+        yPos = margin;
+      }
+      pdf.setFontSize(12);
+      pdf.setTextColor(10, 12, 16);
+      pdf.text('AI-GENERATED INSIGHT', margin, yPos);
+      yPos += 8;
+      pdf.setFontSize(10);
+      pdf.setTextColor(75, 85, 99);
+      const insightLines = pdf.splitTextToSize(analysis.ai_insight, pageWidth - 2 * margin);
+      pdf.text(insightLines, margin, yPos);
+      yPos += (insightLines.length * 6) + 15;
+      
+      // Recommendations
+      if (yPos > pageHeight - 60) {
+        pdf.addPage();
+        yPos = margin;
+      }
+      pdf.setFontSize(12);
+      pdf.setTextColor(10, 12, 16);
+      pdf.text('ACTIONABLE RECOMMENDATIONS', margin, yPos);
+      yPos += 8;
+      pdf.setFontSize(10);
+      pdf.setTextColor(75, 85, 99);
+      analysis.recommendations.forEach((rec, i) => {
+        if (yPos > pageHeight - 20) {
+          pdf.addPage();
+          yPos = margin;
+        }
+        const recLines = pdf.splitTextToSize(`${i + 1}. ${rec}`, pageWidth - 2 * margin - 5);
+        pdf.text(recLines, margin, yPos);
+        yPos += (recLines.length * 6) + 4;
+      });
+      
+      // Save PDF
+      pdf.save(`${analysis.business_name.replace(/[^a-zA-Z0-9]/g, '_')}_Business_Report.pdf`);
+      
+    } catch (error) {
+      console.error('PDF generation error:', error);
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   if (loading) {
@@ -123,19 +283,34 @@ const AnalysisDashboard = () => {
                 </h1>
               </div>
             </div>
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button
-                onClick={copyToClipboard}
-                variant="outline"
-                className="border-[#E5E7EB] hover:bg-[#F3F4F6]"
-                data-testid="copy-json-button"
-              >
-                {copied ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
-                <span className="text-sm" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
-                  {copied ? 'Copied' : 'Export JSON'}
-                </span>
-              </Button>
-            </motion.div>
+            <div className="flex items-center space-x-3">
+              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                <Button
+                  onClick={downloadPDF}
+                  disabled={downloadingPdf}
+                  className="bg-[#00A651] hover:bg-[#008A43] text-white"
+                  data-testid="download-pdf-button"
+                >
+                  <FileDown className="w-4 h-4 mr-2" />
+                  <span className="text-sm" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+                    {downloadingPdf ? 'Generating...' : 'Download PDF'}
+                  </span>
+                </Button>
+              </motion.div>
+              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                <Button
+                  onClick={copyToClipboard}
+                  variant="outline"
+                  className="border-[#E5E7EB] hover:bg-[#F3F4F6]"
+                  data-testid="copy-json-button"
+                >
+                  {copied ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
+                  <span className="text-sm" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+                    {copied ? 'Copied' : 'Export JSON'}
+                  </span>
+                </Button>
+              </motion.div>
+            </div>
           </div>
         </div>
       </motion.header>
