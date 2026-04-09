@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -15,6 +16,14 @@ import aiohttp
 import re
 import asyncio
 import resend
+import secrets
+from bson import ObjectId
+from auth_utils import (
+    hash_password, verify_password, create_access_token, create_refresh_token,
+    get_current_user, seed_admin
+)
+from scheduler_utils import scheduler, start_scheduler, shutdown_scheduler, run_scheduled_batch
+from export_utils import create_excel_export, create_csv_export
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -33,6 +42,7 @@ app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+auth_router = APIRouter(prefix="/api/auth")
 
 # Models
 class InstagramProfile(BaseModel):
@@ -56,6 +66,21 @@ class EmailReportRequest(BaseModel):
     recipient_email: EmailStr
     analysis_id: str
     business_name: str
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    password: str
+    name: str
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class ScheduledJobRequest(BaseModel):
+    name: str
+    urls: List[str]
+    schedule: str  # "daily", "weekly", "monthly"
+    time: str  # "09:00"
 
 class ServiceTag(BaseModel):
     name: str
@@ -95,7 +120,7 @@ class ComparisonAnalysis(BaseModel):
 
 # Instagram Data Fetching
 async def fetch_instagram_data(url: str) -> dict:
-    """Fetch Instagram profile data from public API."""
+    """Fetch Instagram profile data from public API with engagement metrics."""
     try:
         # Extract username from URL
         username_match = re.search(r'instagram\.com/([^/?]+)', url)
@@ -123,20 +148,56 @@ async def fetch_instagram_data(url: str) -> dict:
                     bio = user_data.get('biography', '')
                     followers = user_data.get('edge_followed_by', {}).get('count', 0)
                     
-                    # Get recent posts captions
+                    # Get recent posts with engagement metrics
                     edges = user_data.get('edge_owner_to_timeline_media', {}).get('edges', [])
                     captions = []
-                    for edge in edges[:5]:  # Get last 5 posts
-                        caption_edges = edge.get('node', {}).get('edge_media_to_caption', {}).get('edges', [])
-                        if caption_edges:
+                    total_likes = 0
+                    total_comments = 0
+                    total_video_views = 0
+                    post_count = 0
+                    
+                    for edge in edges[:12]:  # Get last 12 posts
+                        node = edge.get('node', {})
+                        
+                        # Get caption
+                        caption_edges = node.get('edge_media_to_caption', {}).get('edges', [])
+                        if caption_edges and len(captions) < 3:
                             caption_text = caption_edges[0].get('node', {}).get('text', '')
                             if caption_text:
                                 captions.append(caption_text)
+                        
+                        # Get engagement metrics
+                        likes = node.get('edge_liked_by', {}).get('count', 0)
+                        comments = node.get('edge_media_to_comment', {}).get('count', 0)
+                        video_views = node.get('video_view_count', 0)
+                        
+                        total_likes += likes
+                        total_comments += comments
+                        total_video_views += video_views
+                        post_count += 1
+                    
+                    # Calculate engagement metrics
+                    avg_likes = total_likes / post_count if post_count > 0 else 0
+                    avg_comments = total_comments / post_count if post_count > 0 else 0
+                    avg_video_views = total_video_views / post_count if post_count > 0 else 0
+                    
+                    # Calculate engagement rate
+                    total_engagement = total_likes + total_comments
+                    engagement_rate = (total_engagement / (followers * post_count) * 100) if followers > 0 and post_count > 0 else 0
                     
                     return {
                         'bio': bio,
                         'followers': followers,
-                        'captions': ' '.join(captions[:3]),  # First 3 captions
+                        'captions': ' '.join(captions[:3]),
+                        'engagement_metrics': {
+                            'avg_likes': round(avg_likes, 2),
+                            'avg_comments': round(avg_comments, 2),
+                            'avg_video_views': round(avg_video_views, 2),
+                            'total_likes': total_likes,
+                            'total_comments': total_comments,
+                            'engagement_rate': round(engagement_rate, 2),
+                            'post_count': post_count
+                        },
                         'success': True
                     }
                 else:
@@ -681,13 +742,255 @@ async def email_report(request: EmailReportRequest):
         logging.error(f"Email send error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to send email: {str(e)}")
 
-# Include the router in the main app
+# Authentication Endpoints
+@auth_router.post("/register")
+async def register(request: RegisterRequest, response: Response):
+    """Register a new user"""
+    try:
+        email = request.email.lower()
+        
+        # Check if user exists
+        existing = await db.users.find_one({"email": email})
+        if existing:
+            raise HTTPException(status_code=400, detail="Email already registered")
+        
+        # Create user
+        hashed_pwd = hash_password(request.password)
+        user_doc = {
+            "email": email,
+            "name": request.name,
+            "password_hash": hashed_pwd,
+            "role": "user",
+            "created_at": datetime.now(timezone.utc)
+        }
+        
+        result = await db.users.insert_one(user_doc)
+        user_id = str(result.inserted_id)
+        
+        # Create tokens
+        access_token = create_access_token(user_id, email)
+        refresh_token = create_refresh_token(user_id)
+        
+        # Set cookies
+        response.set_cookie(key="access_token", value=access_token, httponly=True, secure=False, samesite="lax", max_age=900, path="/")
+        response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=False, samesite="lax", max_age=604800, path="/")
+        
+        return {"email": email, "name": request.name, "role": "user"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Registration error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@auth_router.post("/login")
+async def login(request: LoginRequest, response: Response, req: Request):
+    """Login user"""
+    try:
+        email = request.email.lower()
+        
+        # Check brute force
+        identifier = f"{req.client.host}:{email}"
+        attempts_doc = await db.login_attempts.find_one({"identifier": identifier})
+        
+        if attempts_doc:
+            if attempts_doc.get("locked_until") and datetime.fromisoformat(attempts_doc["locked_until"]) > datetime.now(timezone.utc):
+                raise HTTPException(status_code=429, detail="Too many failed attempts. Try again later.")
+        
+        # Find user
+        user = await db.users.find_one({"email": email})
+        if not user:
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        
+        # Verify password
+        if not verify_password(request.password, user["password_hash"]):
+            # Increment failed attempts
+            if attempts_doc:
+                new_count = attempts_doc.get("count", 0) + 1
+                update_doc = {"count": new_count}
+                if new_count >= 5:
+                    update_doc["locked_until"] = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
+                await db.login_attempts.update_one({"identifier": identifier}, {"$set": update_doc})
+            else:
+                await db.login_attempts.insert_one({"identifier": identifier, "count": 1})
+            
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        
+        # Clear failed attempts
+        await db.login_attempts.delete_one({"identifier": identifier})
+        
+        # Create tokens
+        user_id = str(user["_id"])
+        access_token = create_access_token(user_id, email)
+        refresh_token = create_refresh_token(user_id)
+        
+        # Set cookies
+        response.set_cookie(key="access_token", value=access_token, httponly=True, secure=False, samesite="lax", max_age=900, path="/")
+        response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=False, samesite="lax", max_age=604800, path="/")
+        
+        return {"email": email, "name": user.get("name"), "role": user.get("role", "user")}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Login error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@auth_router.post("/logout")
+async def logout(response: Response):
+    """Logout user"""
+    response.delete_cookie("access_token")
+    response.delete_cookie("refresh_token")
+    return {"message": "Logged out successfully"}
+
+@auth_router.get("/me")
+async def get_me(request: Request):
+    """Get current user"""
+    user = await get_current_user(request, db)
+    return user
+
+# Scheduled Jobs Endpoints
+@api_router.post("/scheduled-jobs")
+async def create_scheduled_job(request: ScheduledJobRequest, req: Request):
+    """Create a scheduled batch analysis job"""
+    try:
+        user = await get_current_user(req, db)
+        
+        job_id = str(uuid.uuid4())
+        
+        # Determine cron trigger
+        hour, minute = request.time.split(":")
+        if request.schedule == "daily":
+            trigger = CronTrigger(hour=int(hour), minute=int(minute))
+        elif request.schedule == "weekly":
+            trigger = CronTrigger(day_of_week=0, hour=int(hour), minute=int(minute))
+        elif request.schedule == "monthly":
+            trigger = CronTrigger(day=1, hour=int(hour), minute=int(minute))
+        else:
+            raise HTTPException(status_code=400, detail="Invalid schedule")
+        
+        # Add job to scheduler
+        scheduler.add_job(
+            run_scheduled_batch,
+            trigger=trigger,
+            id=job_id,
+            args=[job_id, request.urls, db, analyze_profile_with_ai],
+            replace_existing=True
+        )
+        
+        # Store in database
+        job_doc = {
+            "job_id": job_id,
+            "name": request.name,
+            "urls": request.urls,
+            "schedule": request.schedule,
+            "time": request.time,
+            "user_id": user["_id"],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "active": True
+        }
+        await db.scheduled_jobs.insert_one(job_doc)
+        
+        return {"job_id": job_id, "message": "Scheduled job created successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Scheduled job creation error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/scheduled-jobs")
+async def get_scheduled_jobs(request: Request):
+    """Get all scheduled jobs for current user"""
+    try:
+        user = await get_current_user(request, db)
+        jobs = await db.scheduled_jobs.find({"user_id": user["_id"]}, {"_id": 0}).to_list(100)
+        return jobs
+    except Exception as e:
+        logging.error(f"Get scheduled jobs error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.delete("/scheduled-jobs/{job_id}")
+async def delete_scheduled_job(job_id: str, request: Request):
+    """Delete a scheduled job"""
+    try:
+        user = await get_current_user(request, db)
+        
+        # Remove from scheduler
+        scheduler.remove_job(job_id)
+        
+        # Remove from database
+        await db.scheduled_jobs.delete_one({"job_id": job_id, "user_id": user["_id"]})
+        
+        return {"message": "Scheduled job deleted successfully"}
+    except Exception as e:
+        logging.error(f"Delete scheduled job error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# CSV/Excel Export Endpoints
+@api_router.get("/export/csv")
+async def export_csv(date_filter: str = "all", category_filter: str = "all"):
+    """Export analysis results as CSV"""
+    try:
+        query = {}
+        
+        if date_filter != "all":
+            days_map = {"7days": 7, "30days": 30, "90days": 90}
+            days = days_map.get(date_filter, 0)
+            if days > 0:
+                cutoff_date = datetime.now(timezone.utc) - timedelta(days=days)
+                query["timestamp"] = {"$gte": cutoff_date.isoformat()}
+        
+        if category_filter and category_filter != "all":
+            query["category"] = category_filter
+        
+        analyses = await db.profile_analyses.find(query, {"_id": 0}).to_list(1000)
+        
+        csv_data = create_csv_export(analyses)
+        
+        return StreamingResponse(
+            iter([csv_data]),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=instagram_analysis_{datetime.now().strftime('%Y%m%d')}.csv"}
+        )
+    except Exception as e:
+        logging.error(f"CSV export error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/export/excel")
+async def export_excel(date_filter: str = "all", category_filter: str = "all"):
+    """Export analysis results as Excel"""
+    try:
+        query = {}
+        
+        if date_filter != "all":
+            days_map = {"7days": 7, "30days": 30, "90days": 90}
+            days = days_map.get(date_filter, 0)
+            if days > 0:
+                cutoff_date = datetime.now(timezone.utc) - timedelta(days=days)
+                query["timestamp"] = {"$gte": cutoff_date.isoformat()}
+        
+        if category_filter and category_filter != "all":
+            query["category"] = category_filter
+        
+        analyses = await db.profile_analyses.find(query, {"_id": 0}).to_list(1000)
+        
+        excel_file = create_excel_export(analyses)
+        
+        return StreamingResponse(
+            excel_file,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f"attachment; filename=instagram_analysis_{datetime.now().strftime('%Y%m%d')}.xlsx"}
+        )
+    except Exception as e:
+        logging.error(f"Excel export error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Include the routers in the main app
+app.include_router(auth_router)
 app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=[os.environ.get("FRONTEND_URL", "http://localhost:3000")],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -699,6 +1002,24 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+@app.on_event("startup")
+async def startup_event():
+    """Initialize on startup"""
+    # Seed admin user
+    await seed_admin(db)
+    
+    # Create indexes
+    await db.users.create_index("email", unique=True)
+    await db.login_attempts.create_index("identifier")
+    await db.scheduled_jobs.create_index("job_id")
+    
+    # Start scheduler
+    start_scheduler()
+    
+    logger.info("✓ Application started successfully")
+
 @app.on_event("shutdown")
 async def shutdown_db_client():
+    shutdown_scheduler()
     client.close()
+    logger.info("✓ Application shutdown complete")
