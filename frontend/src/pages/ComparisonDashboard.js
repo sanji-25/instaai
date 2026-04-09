@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import axios from 'axios';
 import { ArrowLeft, TrendingUp, Copy, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -47,10 +47,18 @@ const ComparisonDashboard = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-[#002FA7] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center"
+        >
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+            className="w-16 h-16 border-4 border-[#002FA7] border-t-transparent rounded-full mx-auto mb-4"
+          />
           <p className="text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Comparing profiles...</p>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -69,7 +77,14 @@ const ComparisonDashboard = () => {
     const scoreColor = analysis.business_score >= 7 ? '#00A651' : analysis.business_score >= 5 ? '#FFD600' : '#FF3B30';
 
     return (
-      <div className="border border-[#E5E7EB] bg-white" data-testid={`profile-${profileNum}-card`}>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        whileHover={{ y: -5 }}
+        className="border border-[#E5E7EB] bg-white hover:shadow-lg transition-all duration-300"
+        data-testid={`profile-${profileNum}-card`}
+      >
         {/* Profile Header */}
         <div className="p-6 border-b border-[#E5E7EB] bg-[#F3F4F6]">
           <div className="flex items-center space-x-4 mb-3">
@@ -158,14 +173,18 @@ const ComparisonDashboard = () => {
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   };
 
   return (
     <div className="min-h-screen bg-white">
       {/* Header */}
-      <header className="border-b border-[#E5E7EB] bg-white">
+      <motion.header
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="border-b border-[#E5E7EB] bg-white/90 backdrop-blur-md sticky top-0 z-50"
+      >
         <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
@@ -191,12 +210,17 @@ const ComparisonDashboard = () => {
             </div>
           </div>
         </div>
-      </header>
+      </motion.header>
 
       {/* Dashboard Content */}
       <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-8">
         {/* Side-by-Side Profiles */}
-        <div className="grid md:grid-cols-2 gap-6 mb-8">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="grid md:grid-cols-2 gap-6 mb-8"
+        >
           <ProfileCard
             analysis={comparison.profile1_analysis}
             profileNum={1}
@@ -207,10 +231,17 @@ const ComparisonDashboard = () => {
             profileNum={2}
             avatarUrl="https://images.unsplash.com/photo-1769984867572-10dea95bd4f1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwY29mZmVlJTIwc2hvcCUyMGxvZ298ZW58MHx8fHwxNzc1NzIyNTQ5fDA&ixlib=rb-4.1.0&q=85"
           />
-        </div>
+        </motion.div>
 
         {/* Market Gap Analysis */}
-        <div className="border border-[#E5E7EB] bg-white p-8 mb-8" data-testid="market-gap-analysis">
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.4 }}
+          whileHover={{ y: -3 }}
+          className="border border-[#E5E7EB] bg-white p-8 mb-8 hover:shadow-lg transition-all duration-300"
+          data-testid="market-gap-analysis"
+        >
           <h2 className="text-2xl sm:text-3xl tracking-tight font-semibold text-[#0A0C10] mb-6 pb-4 border-b border-[#E5E7EB]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
             Market Gap Analysis
           </h2>
@@ -293,10 +324,16 @@ const ComparisonDashboard = () => {
               </p>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* JSON Export Panel - Terminal Style */}
-        <div className="border border-[#22C55E] bg-[#0A0C10] p-6 rounded-sm" data-testid="json-export-panel">
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.6 }}
+          className="border border-[#22C55E] bg-[#0A0C10] p-6 rounded-sm"
+          data-testid="json-export-panel"
+        >
           <div className="flex items-center justify-between mb-4">
             <p className="text-xs tracking-[0.2em] uppercase font-bold text-[#22C55E]" style={{ fontFamily: 'IBM Plex Mono, monospace' }}>
               System Integration - JSON Output
@@ -316,7 +353,7 @@ const ComparisonDashboard = () => {
           <pre className="text-[#22C55E] text-sm overflow-x-auto" style={{ fontFamily: 'IBM Plex Mono, monospace' }} data-testid="json-output">
             {JSON.stringify(comparison, null, 2)}
           </pre>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

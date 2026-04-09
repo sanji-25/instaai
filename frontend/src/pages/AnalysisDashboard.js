@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import axios from 'axios';
 import { ArrowLeft, TrendingUp, Copy, Check, Users, Target, Star, Lightbulb, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,8 @@ const AnalysisDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const profile = location.state?.profile;
+  const { scrollYProgress } = useScroll();
+  const headerOpacity = useTransform(scrollYProgress, [0, 0.1], [1, 0.95]);
 
   useEffect(() => {
     if (!profile) {
@@ -46,10 +49,19 @@ const AnalysisDashboard = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-[#002FA7] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+          className="text-center"
+        >
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+            className="w-16 h-16 border-4 border-[#002FA7] border-t-transparent rounded-full mx-auto mb-4"
+          />
           <p className="text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Analyzing profile...</p>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -58,7 +70,6 @@ const AnalysisDashboard = () => {
 
   const categoryColor = analysis.category === 'B2B' ? 'bg-[#002FA7]' : 'bg-[#FFD600]';
   const categoryTextColor = analysis.category === 'B2B' ? 'text-white' : 'text-[#0A0C10]';
-  
   const scoreColor = analysis.business_score >= 7 ? '#00A651' : analysis.business_score >= 5 ? '#FFD600' : '#FF3B30';
   const interestBadgeColor = {
     'High': 'bg-[#00A651] text-white',
@@ -66,21 +77,43 @@ const AnalysisDashboard = () => {
     'Low': 'bg-[#4B5563] text-white'
   }[analysis.interest_level] || 'bg-[#4B5563] text-white';
 
+  const fadeInUp = {
+    initial: { opacity: 0, y: 30 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, margin: '-50px' },
+    transition: { duration: 0.5, ease: 'easeOut' }
+  };
+
+  const staggerContainer = {
+    initial: {},
+    whileInView: {
+      transition: {
+        staggerChildren: 0.1
+      }
+    },
+    viewport: { once: true, margin: '-50px' }
+  };
+
   return (
     <div className="min-h-screen bg-white">
       {/* Header */}
-      <header className="border-b border-[#E5E7EB] bg-white">
+      <motion.header
+        style={{ opacity: headerOpacity }}
+        className="border-b border-[#E5E7EB] bg-white/90 backdrop-blur-md sticky top-0 z-50"
+      >
         <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Button
-                onClick={() => navigate('/')}
-                variant="ghost"
-                className="hover:bg-[#F3F4F6]"
-                data-testid="back-button"
-              >
-                <ArrowLeft className="w-5 h-5" strokeWidth={1.5} />
-              </Button>
+              <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}>
+                <Button
+                  onClick={() => navigate('/')}
+                  variant="ghost"
+                  className="hover:bg-[#F3F4F6]"
+                  data-testid="back-button"
+                >
+                  <ArrowLeft className="w-5 h-5" strokeWidth={1.5} />
+                </Button>
+              </motion.div>
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 bg-[#002FA7] rounded-sm flex items-center justify-center">
                   <TrendingUp className="w-6 h-6 text-white" strokeWidth={2} />
@@ -90,51 +123,96 @@ const AnalysisDashboard = () => {
                 </h1>
               </div>
             </div>
-            <Button
-              onClick={copyToClipboard}
-              variant="outline"
-              className="border-[#E5E7EB] hover:bg-[#F3F4F6]"
-              data-testid="copy-json-button"
-            >
-              {copied ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
-              <span className="text-sm" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
-                {copied ? 'Copied' : 'Export JSON'}
-              </span>
-            </Button>
+            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+              <Button
+                onClick={copyToClipboard}
+                variant="outline"
+                className="border-[#E5E7EB] hover:bg-[#F3F4F6]"
+                data-testid="copy-json-button"
+              >
+                {copied ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
+                <span className="text-sm" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+                  {copied ? 'Copied' : 'Export JSON'}
+                </span>
+              </Button>
+            </motion.div>
           </div>
         </div>
-      </header>
+      </motion.header>
 
       {/* Dashboard Content */}
       <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-8">
         {/* Executive Summary Card */}
-        <div className="border border-[#E5E7EB] bg-white p-8 mb-6" data-testid="executive-summary">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="border border-[#E5E7EB] bg-white p-8 mb-6 hover:shadow-lg transition-shadow duration-300"
+          data-testid="executive-summary"
+        >
           <div className="flex items-start justify-between mb-6">
             <div className="flex-1">
               <div className="flex items-center space-x-3 mb-2">
-                <h2 className="text-3xl font-bold text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }} data-testid="business-name">
+                <motion.h2
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.2 }}
+                  className="text-3xl font-bold text-[#0A0C10]"
+                  style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}
+                  data-testid="business-name"
+                >
                   {analysis.business_name}
-                </h2>
-                <div className={`px-3 py-1 ${categoryColor} ${categoryTextColor} rounded-sm font-bold text-sm`} data-testid="category-badge">
+                </motion.h2>
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.3 }}
+                  className={`px-3 py-1 ${categoryColor} ${categoryTextColor} rounded-sm font-bold text-sm`}
+                  data-testid="category-badge"
+                >
                   {analysis.category}
-                </div>
-                <div className={`px-3 py-1 ${interestBadgeColor} rounded-sm font-bold text-sm`} data-testid="interest-badge">
+                </motion.div>
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.4 }}
+                  className={`px-3 py-1 ${interestBadgeColor} rounded-sm font-bold text-sm`}
+                  data-testid="interest-badge"
+                >
                   {analysis.interest_level} Intent
-                </div>
+                </motion.div>
               </div>
-              <p className="text-sm text-[#4B5563] mb-4 break-all" style={{ fontFamily: 'IBM Plex Mono, monospace' }} data-testid="profile-url">
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.5 }}
+                className="text-sm text-[#4B5563] mb-4 break-all"
+                style={{ fontFamily: 'IBM Plex Mono, monospace' }}
+                data-testid="profile-url"
+              >
                 {analysis.url}
-              </p>
-              <div className="flex items-center space-x-2 text-[#4B5563]">
+              </motion.p>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.6 }}
+                className="flex items-center space-x-2 text-[#4B5563]"
+              >
                 <Users className="w-4 h-4" strokeWidth={1.5} />
                 <span className="text-sm" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }} data-testid="followers-count">
                   {analysis.followers_count} followers
                 </span>
-              </div>
+              </motion.div>
             </div>
             
             {/* Business Score */}
-            <div className="text-center border-l border-[#E5E7EB] pl-8" data-testid="business-score-section">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.7, type: 'spring', stiffness: 100 }}
+              className="text-center border-l border-[#E5E7EB] pl-8"
+              data-testid="business-score-section"
+            >
               <p className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563] mb-2" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
                 Business Score
               </p>
@@ -148,33 +226,50 @@ const AnalysisDashboard = () => {
                     stroke="#E5E7EB"
                     strokeWidth="8"
                   />
-                  <circle
+                  <motion.circle
+                    initial={{ strokeDasharray: '0 314' }}
+                    animate={{ strokeDasharray: `${(analysis.business_score / 10) * 314} 314` }}
+                    transition={{ duration: 1.5, ease: 'easeOut', delay: 0.8 }}
                     cx="60"
                     cy="60"
                     r="50"
                     fill="none"
                     stroke={scoreColor}
                     strokeWidth="8"
-                    strokeDasharray={`${(analysis.business_score / 10) * 314} 314`}
                     strokeLinecap="round"
                     transform="rotate(-90 60 60)"
                   />
                 </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <motion.div
+                  initial={{ opacity: 0, scale: 0 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 1, type: 'spring', stiffness: 200 }}
+                  className="absolute inset-0 flex flex-col items-center justify-center"
+                >
                   <span className="text-4xl font-bold text-[#0A0C10]" data-testid="business-score">
                     {analysis.business_score}
                   </span>
                   <span className="text-sm text-[#4B5563]">/10</span>
-                </div>
+                </motion.div>
               </div>
-            </div>
+            </motion.div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Key Insights Grid */}
-        <div className="grid md:grid-cols-3 gap-6 mb-6">
+        <motion.div
+          variants={staggerContainer}
+          initial="initial"
+          whileInView="whileInView"
+          className="grid md:grid-cols-3 gap-6 mb-6"
+        >
           {/* Identified Services */}
-          <div className="border border-[#E5E7EB] p-6 bg-white" data-testid="services-card">
+          <motion.div
+            variants={fadeInUp}
+            whileHover={{ y: -5 }}
+            className="border border-[#E5E7EB] p-6 bg-white hover:shadow-lg transition-all duration-300"
+            data-testid="services-card"
+          >
             <div className="flex items-center space-x-2 mb-4">
               <Target className="w-5 h-5 text-[#002FA7]" strokeWidth={1.5} />
               <p className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
@@ -183,20 +278,32 @@ const AnalysisDashboard = () => {
             </div>
             <div className="space-y-2">
               {analysis.service_tags.map((tag, index) => (
-                <div key={index} className="flex items-center justify-between" data-testid={`service-tag-${index}`}>
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  className="flex items-center justify-between"
+                  data-testid={`service-tag-${index}`}
+                >
                   <span className="text-sm text-[#0A0C10]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
                     {tag.name}
                   </span>
                   <span className="text-xs px-2 py-1 bg-[#F3F4F6] text-[#4B5563] rounded-sm">
                     {tag.confidence}
                   </span>
-                </div>
+                </motion.div>
               ))}
             </div>
-          </div>
+          </motion.div>
 
           {/* Target Audience */}
-          <div className="border border-[#E5E7EB] p-6 bg-white" data-testid="target-audience-card">
+          <motion.div
+            variants={fadeInUp}
+            whileHover={{ y: -5 }}
+            className="border border-[#E5E7EB] p-6 bg-white hover:shadow-lg transition-all duration-300"
+            data-testid="target-audience-card"
+          >
             <div className="flex items-center space-x-2 mb-4">
               <Users className="w-5 h-5 text-[#002FA7]" strokeWidth={1.5} />
               <p className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
@@ -206,10 +313,15 @@ const AnalysisDashboard = () => {
             <p className="text-base leading-relaxed text-[#0A0C10]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }} data-testid="target-audience">
               {analysis.target_audience}
             </p>
-          </div>
+          </motion.div>
 
           {/* Content Themes */}
-          <div className="border border-[#E5E7EB] p-6 bg-white" data-testid="content-themes-card">
+          <motion.div
+            variants={fadeInUp}
+            whileHover={{ y: -5 }}
+            className="border border-[#E5E7EB] p-6 bg-white hover:shadow-lg transition-all duration-300"
+            data-testid="content-themes-card"
+          >
             <div className="flex items-center space-x-2 mb-4">
               <Star className="w-5 h-5 text-[#002FA7]" strokeWidth={1.5} />
               <p className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
@@ -218,20 +330,29 @@ const AnalysisDashboard = () => {
             </div>
             <div className="flex flex-wrap gap-2">
               {analysis.content_themes.map((theme, index) => (
-                <div
+                <motion.div
                   key={index}
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: index * 0.1 }}
+                  whileHover={{ scale: 1.05 }}
                   className="px-3 py-1 bg-[#002FA7] text-white rounded-sm text-sm font-medium"
                   data-testid={`content-theme-${index}`}
                 >
                   {theme}
-                </div>
+                </motion.div>
               ))}
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
 
         {/* Keywords/Tags */}
-        <div className="border border-[#E5E7EB] p-6 bg-white mb-6" data-testid="keywords-card">
+        <motion.div
+          {...fadeInUp}
+          whileHover={{ y: -3 }}
+          className="border border-[#E5E7EB] p-6 bg-white mb-6 hover:shadow-lg transition-all duration-300"
+          data-testid="keywords-card"
+        >
           <div className="flex items-center space-x-2 mb-4">
             <Tag className="w-5 h-5 text-[#002FA7]" strokeWidth={1.5} />
             <p className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
@@ -240,23 +361,37 @@ const AnalysisDashboard = () => {
           </div>
           <div className="flex flex-wrap gap-2">
             {analysis.keywords.map((keyword, index) => (
-              <div
+              <motion.div
                 key={index}
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: index * 0.05 }}
+                whileHover={{ scale: 1.05, y: -2 }}
                 className="px-3 py-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm text-sm text-[#0A0C10]"
                 data-testid={`keyword-${index}`}
               >
                 {keyword}
-              </div>
+              </motion.div>
             ))}
           </div>
-        </div>
+        </motion.div>
 
         {/* AI Insight & Strategy */}
-        <div className="border border-[#E5E7EB] bg-[#F3F4F6] p-8 mb-6" data-testid="ai-insight-card">
+        <motion.div
+          {...fadeInUp}
+          whileHover={{ y: -3 }}
+          className="border border-[#E5E7EB] bg-[#F3F4F6] p-8 mb-6 hover:shadow-lg transition-all duration-300"
+          data-testid="ai-insight-card"
+        >
           <div className="flex items-start space-x-4">
-            <div className="w-12 h-12 bg-[#002FA7] rounded-sm flex items-center justify-center flex-shrink-0">
+            <motion.div
+              initial={{ rotate: -10, scale: 0.9 }}
+              animate={{ rotate: 0, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 200 }}
+              className="w-12 h-12 bg-[#002FA7] rounded-sm flex items-center justify-center flex-shrink-0"
+            >
               <Lightbulb className="w-6 h-6 text-white" strokeWidth={2} />
-            </div>
+            </motion.div>
             <div className="flex-1">
               <h3 className="text-xl font-bold text-[#0A0C10] mb-3" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                 AI-Generated Insight
@@ -266,17 +401,25 @@ const AnalysisDashboard = () => {
               </p>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Recommendations */}
-        <div className="border border-[#002FA7] bg-white p-8" data-testid="recommendations-card">
+        <motion.div
+          {...fadeInUp}
+          className="border border-[#002FA7] bg-white p-8"
+          data-testid="recommendations-card"
+        >
           <h3 className="text-2xl font-bold text-[#0A0C10] mb-6 pb-4 border-b border-[#E5E7EB]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
             Actionable Recommendations
           </h3>
           <div className="grid md:grid-cols-2 gap-4">
             {analysis.recommendations.map((recommendation, index) => (
-              <div
+              <motion.div
                 key={index}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.1 }}
+                whileHover={{ scale: 1.02, x: 5 }}
                 className="flex items-start space-x-3 p-4 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm"
                 data-testid={`recommendation-${index}`}
               >
@@ -286,10 +429,10 @@ const AnalysisDashboard = () => {
                 <p className="text-sm text-[#0A0C10] leading-relaxed" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
                   {recommendation}
                 </p>
-              </div>
+              </motion.div>
             ))}
           </div>
-        </div>
+        </motion.div>
 
         {/* Hidden JSON for Export */}
         <div className="hidden">

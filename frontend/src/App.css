@@ -12,6 +12,15 @@
   padding: 1.5rem;
 }
 
+/* Smooth Scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+* {
+  scroll-behavior: smooth;
+}
+
 /* Terminal Scanlines Effect */
 .terminal-scanlines {
   position: relative;
@@ -83,29 +92,37 @@ code, pre {
 
 [role="progressbar"] > div {
   background-color: #002FA7;
+  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Button Hover States */
+/* Button Smooth Transitions */
+button {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 button:not(:disabled):hover {
   transform: translateY(-1px);
-  transition: all 0.2s ease-in-out;
 }
 
 button:not(:disabled):active {
   transform: translateY(0);
 }
 
-/* Focus Rings */
-*:focus-visible {
-  outline: 2px solid #002FA7;
-  outline-offset: 2px;
+/* Input Focus States with Smooth Transitions */
+input, textarea {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Input Focus States */
 input:focus,
 textarea:focus {
   border-color: #002FA7;
   box-shadow: 0 0 0 3px rgba(0, 47, 167, 0.1);
+}
+
+/* Focus Rings */
+*:focus-visible {
+  outline: 2px solid #002FA7;
+  outline-offset: 2px;
 }
 
 /* Badge Styles */
@@ -125,19 +142,8 @@ textarea:focus {
 }
 
 .badge-medium {
-  background-color: #F3F4F6;
+  background-color: #FFD600;
   color: #0A0C10;
-}
-
-/* Loading Animation */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin {
-  animation: spin 1s linear infinite;
 }
 
 /* Grid Border Collapse Effect */
@@ -148,4 +154,62 @@ textarea:focus {
 .border-collapse-grid > * {
   border: 1px solid #E5E7EB;
   margin: -1px;
+}
+
+/* Smooth Card Hover Effects */
+.card-hover {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-hover:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+/* Fade In Animation */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.6s ease-out forwards;
+}
+
+/* Stagger Children Animation */
+.stagger-children > * {
+  opacity: 0;
+  animation: fadeIn 0.5s ease-out forwards;
+}
+
+.stagger-children > *:nth-child(1) { animation-delay: 0.1s; }
+.stagger-children > *:nth-child(2) { animation-delay: 0.2s; }
+.stagger-children > *:nth-child(3) { animation-delay: 0.3s; }
+.stagger-children > *:nth-child(4) { animation-delay: 0.4s; }
+.stagger-children > *:nth-child(5) { animation-delay: 0.5s; }
+
+/* Smooth Shadow Transitions */
+.shadow-smooth {
+  transition: box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Backdrop Blur Support */
+.backdrop-blur-support {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Hide Emergent Badge */
+#emergent-badge,
+a[href*="emergent.sh"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }

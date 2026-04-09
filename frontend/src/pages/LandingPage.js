@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, TrendingUp, Target, Zap } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ArrowRight, TrendingUp, Target, Zap, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -39,58 +40,159 @@ const LandingPage = () => {
     }
   };
 
+  const fadeInUp = {
+    initial: { opacity: 0, y: 30 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.6, ease: 'easeOut' }
+  };
+
+  const staggerChildren = {
+    animate: {
+      transition: {
+        staggerChildren: 0.1
+      }
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white overflow-hidden">
+      {/* Animated Background Elements */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <motion.div
+          className="absolute top-20 right-20 w-64 h-64 bg-[#002FA7]/5 rounded-full blur-3xl"
+          animate={{
+            scale: [1, 1.2, 1],
+            opacity: [0.3, 0.5, 0.3],
+          }}
+          transition={{
+            duration: 8,
+            repeat: Infinity,
+            ease: 'easeInOut'
+          }}
+        />
+        <motion.div
+          className="absolute bottom-20 left-20 w-80 h-80 bg-[#FFD600]/5 rounded-full blur-3xl"
+          animate={{
+            scale: [1, 1.3, 1],
+            opacity: [0.2, 0.4, 0.2],
+          }}
+          transition={{
+            duration: 10,
+            repeat: Infinity,
+            ease: 'easeInOut',
+            delay: 1
+          }}
+        />
+      </div>
+
       {/* Header */}
-      <header className="border-b border-[#E5E7EB] bg-white">
+      <motion.header
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="border-b border-[#E5E7EB] bg-white/80 backdrop-blur-md sticky top-0 z-50"
+      >
         <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-6">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
+            <motion.div
+              className="flex items-center space-x-3"
+              whileHover={{ scale: 1.02 }}
+              transition={{ duration: 0.2 }}
+            >
               <div className="w-10 h-10 bg-[#002FA7] rounded-sm flex items-center justify-center">
                 <TrendingUp className="w-6 h-6 text-white" strokeWidth={2} />
               </div>
               <h1 className="text-2xl font-bold text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                 ThaFam Intelligence
               </h1>
-            </div>
-            <div className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.3 }}
+              className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]"
+              style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}
+            >
               Business Intel API
-            </div>
+            </motion.div>
           </div>
         </div>
-      </header>
+      </motion.header>
 
       {/* Hero Section */}
-      <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-16">
-        <div className="max-w-3xl mx-auto text-center mb-12">
-          <h2 className="text-4xl sm:text-5xl tracking-tight font-bold text-[#0A0C10] mb-4" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
-            Transform Instagram Profiles Into CRM-Ready Leads
-          </h2>
-          <p className="text-base leading-relaxed text-[#4B5563] mb-8" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+      <div className="relative w-full max-w-[1440px] mx-auto px-4 md:px-8 py-16">
+        <motion.div
+          className="max-w-3xl mx-auto text-center mb-12"
+          variants={staggerChildren}
+          initial="initial"
+          animate="animate"
+        >
+          <motion.div
+            variants={fadeInUp}
+            className="inline-flex items-center space-x-2 px-4 py-2 bg-[#002FA7]/10 border border-[#002FA7]/20 rounded-full mb-6"
+          >
+            <Sparkles className="w-4 h-4 text-[#002FA7]" />
+            <span className="text-sm font-semibold text-[#002FA7]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+              AI-Powered Business Intelligence
+            </span>
+          </motion.div>
+
+          <motion.h2
+            variants={fadeInUp}
+            className="text-4xl sm:text-5xl tracking-tight font-bold text-[#0A0C10] mb-4"
+            style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}
+          >
+            Transform Instagram Profiles Into
+            <span className="block mt-2 bg-gradient-to-r from-[#002FA7] to-[#0052FF] bg-clip-text text-transparent">
+              CRM-Ready Leads
+            </span>
+          </motion.h2>
+
+          <motion.p
+            variants={fadeInUp}
+            className="text-base leading-relaxed text-[#4B5563] mb-8"
+            style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}
+          >
             Solve the manual analysis bottleneck with AI-powered business intelligence. Classify B2B vs B2C, extract service offerings, and generate actionable lead scoring in seconds.
-          </p>
+          </motion.p>
 
           {/* Feature Pills */}
-          <div className="flex flex-wrap justify-center gap-3 mb-12">
-            <div className="inline-flex items-center space-x-2 px-4 py-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm">
-              <Target className="w-4 h-4 text-[#002FA7]" strokeWidth={1.5} />
-              <span className="text-sm font-medium text-[#0A0C10]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Smart Classification</span>
-            </div>
-            <div className="inline-flex items-center space-x-2 px-4 py-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm">
-              <Zap className="w-4 h-4 text-[#002FA7]" strokeWidth={1.5} />
-              <span className="text-sm font-medium text-[#0A0C10]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Lead Scoring</span>
-            </div>
-            <div className="inline-flex items-center space-x-2 px-4 py-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm">
-              <TrendingUp className="w-4 h-4 text-[#002FA7]" strokeWidth={1.5} />
-              <span className="text-sm font-medium text-[#0A0C10]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>Market Gap Analysis</span>
-            </div>
-          </div>
-        </div>
+          <motion.div
+            variants={staggerChildren}
+            className="flex flex-wrap justify-center gap-3 mb-12"
+          >
+            {[
+              { icon: Target, label: 'Smart Classification' },
+              { icon: Zap, label: 'Lead Scoring' },
+              { icon: TrendingUp, label: 'Market Gap Analysis' }
+            ].map((feature, index) => (
+              <motion.div
+                key={index}
+                variants={fadeInUp}
+                whileHover={{ scale: 1.05, y: -2 }}
+                className="inline-flex items-center space-x-2 px-4 py-2 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm cursor-default"
+              >
+                <feature.icon className="w-4 h-4 text-[#002FA7]" strokeWidth={1.5} />
+                <span className="text-sm font-medium text-[#0A0C10]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+                  {feature.label}
+                </span>
+              </motion.div>
+            ))}
+          </motion.div>
+        </motion.div>
 
         {/* Main Input Form */}
-        <div className="max-w-4xl mx-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 40 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.3 }}
+          className="max-w-4xl mx-auto"
+        >
           {/* Comparison Mode Toggle */}
-          <div className="flex items-center justify-center space-x-3 mb-8 p-4 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm">
+          <motion.div
+            whileHover={{ scale: 1.01 }}
+            className="flex items-center justify-center space-x-3 mb-8 p-4 bg-[#F3F4F6] border border-[#E5E7EB] rounded-sm"
+          >
             <Label htmlFor="comparison-mode" className="text-sm font-medium text-[#0A0C10]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
               Single Profile Analysis
             </Label>
@@ -103,12 +205,22 @@ const LandingPage = () => {
             <Label htmlFor="comparison-mode" className="text-sm font-medium text-[#002FA7]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
               Competitor Comparison Mode
             </Label>
-          </div>
+          </motion.div>
 
           {/* Input Grid */}
-          <div className={`grid ${comparisonMode ? 'md:grid-cols-2' : 'grid-cols-1'} gap-6`}>
+          <motion.div
+            className={`grid ${comparisonMode ? 'md:grid-cols-2' : 'grid-cols-1'} gap-6`}
+            layout
+            transition={{ duration: 0.4 }}
+          >
             {/* Profile 1 */}
-            <div className="border border-[#E5E7EB] p-6 bg-white">
+            <motion.div
+              layout
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5 }}
+              className="border border-[#E5E7EB] p-6 bg-white hover:shadow-lg transition-shadow duration-300"
+            >
               <div className="mb-4 pb-3 border-b border-[#E5E7EB]">
                 <h3 className="text-xl sm:text-2xl tracking-tight font-medium text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                   {comparisonMode ? 'Profile 1' : 'Instagram Profile'}
@@ -126,7 +238,7 @@ const LandingPage = () => {
                     placeholder="https://instagram.com/username"
                     value={profile1Url}
                     onChange={(e) => setProfile1Url(e.target.value)}
-                    className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7]"
+                    className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] transition-all duration-200"
                     data-testid="profile1-url-input"
                   />
                 </div>
@@ -140,7 +252,7 @@ const LandingPage = () => {
                     placeholder="Paste profile bio for enhanced analysis..."
                     value={profile1Bio}
                     onChange={(e) => setProfile1Bio(e.target.value)}
-                    className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] min-h-[80px]"
+                    className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] min-h-[80px] transition-all duration-200"
                     data-testid="profile1-bio-input"
                   />
                 </div>
@@ -154,16 +266,22 @@ const LandingPage = () => {
                     placeholder="Paste recent post captions for better insights..."
                     value={profile1Captions}
                     onChange={(e) => setProfile1Captions(e.target.value)}
-                    className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] min-h-[100px]"
+                    className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] min-h-[100px] transition-all duration-200"
                     data-testid="profile1-captions-input"
                   />
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Profile 2 - Only show in comparison mode */}
             {comparisonMode && (
-              <div className="border border-[#E5E7EB] p-6 bg-white">
+              <motion.div
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 20 }}
+                transition={{ duration: 0.5 }}
+                className="border border-[#E5E7EB] p-6 bg-white hover:shadow-lg transition-shadow duration-300"
+              >
                 <div className="mb-4 pb-3 border-b border-[#E5E7EB]">
                   <h3 className="text-xl sm:text-2xl tracking-tight font-medium text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                     Profile 2
@@ -181,7 +299,7 @@ const LandingPage = () => {
                       placeholder="https://instagram.com/username"
                       value={profile2Url}
                       onChange={(e) => setProfile2Url(e.target.value)}
-                      className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7]"
+                      className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] transition-all duration-200"
                       data-testid="profile2-url-input"
                     />
                   </div>
@@ -195,7 +313,7 @@ const LandingPage = () => {
                       placeholder="Paste profile bio for enhanced analysis..."
                       value={profile2Bio}
                       onChange={(e) => setProfile2Bio(e.target.value)}
-                      className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] min-h-[80px]"
+                      className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] min-h-[80px] transition-all duration-200"
                       data-testid="profile2-bio-input"
                     />
                   </div>
@@ -209,32 +327,39 @@ const LandingPage = () => {
                       placeholder="Paste recent post captions for better insights..."
                       value={profile2Captions}
                       onChange={(e) => setProfile2Captions(e.target.value)}
-                      className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] min-h-[100px]"
+                      className="rounded-sm border-[#E5E7EB] focus:border-[#002FA7] focus:ring-[#002FA7] min-h-[100px] transition-all duration-200"
                       data-testid="profile2-captions-input"
                     />
                   </div>
                 </div>
-              </div>
+              </motion.div>
             )}
-          </div>
+          </motion.div>
 
           {/* Analyze Button */}
-          <div className="mt-8 flex justify-center">
-            <Button
-              onClick={handleAnalyze}
-              disabled={!profile1Url || (comparisonMode && !profile2Url) || loading}
-              className="bg-[#002FA7] hover:bg-[#001F75] text-white px-8 py-6 text-base font-semibold rounded-sm transition-all duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
-              data-testid="analyze-button"
-            >
-              {loading ? 'Analyzing...' : (
-                <>
-                  {comparisonMode ? 'Compare Profiles' : 'Analyze Profile'}
-                  <ArrowRight className="ml-2 w-5 h-5" strokeWidth={2} />
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.5 }}
+            className="mt-8 flex justify-center"
+          >
+            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
+              <Button
+                onClick={handleAnalyze}
+                disabled={!profile1Url || (comparisonMode && !profile2Url) || loading}
+                className="bg-[#002FA7] hover:bg-[#001F75] text-white px-8 py-6 text-base font-semibold rounded-sm transition-all duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl"
+                data-testid="analyze-button"
+              >
+                {loading ? 'Analyzing...' : (
+                  <>
+                    {comparisonMode ? 'Compare Profiles' : 'Analyze Profile'}
+                    <ArrowRight className="ml-2 w-5 h-5" strokeWidth={2} />
+                  </>
+                )}
+              </Button>
+            </motion.div>
+          </motion.div>
+        </motion.div>
       </div>
     </div>
   );
