@@ -5,6 +5,7 @@ import LandingPage from './pages/LandingPage';
 import AnalysisDashboard from './pages/AnalysisDashboard';
 import ComparisonDashboard from './pages/ComparisonDashboard';
 import AnalyticsDashboard from './pages/AnalyticsDashboard';
+import BatchAnalysis from './pages/BatchAnalysis';
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
           <Route path="/analysis" element={<AnalysisDashboard />} />
           <Route path="/comparison" element={<ComparisonDashboard />} />
           <Route path="/analytics" element={<AnalyticsDashboard />} />
+          <Route path="/batch" element={<BatchAnalysis />} />
         </Routes>
       </BrowserRouter>
     </div>

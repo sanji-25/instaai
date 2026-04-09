@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, TrendingUp, Target, Zap, Sparkles, BarChart3 } from 'lucide-react';
+import { ArrowRight, TrendingUp, Target, Zap, Sparkles, BarChart3, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -112,6 +112,16 @@ const LandingPage = () => {
               transition={{ delay: 0.3 }}
               className="flex items-center space-x-4"
             >
+              <Link to="/batch">
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="flex items-center space-x-2 px-4 py-2 bg-white border border-[#E5E7EB] text-[#002FA7] rounded-sm hover:bg-[#F3F4F6] transition-colors"
+                >
+                  <Layers className="w-4 h-4" />
+                  <span className="text-sm font-semibold">Batch</span>
+                </motion.button>
+              </Link>
               <Link to="/analytics">
                 <motion.button
                   whileHover={{ scale: 1.05 }}

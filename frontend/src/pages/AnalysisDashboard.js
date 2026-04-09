@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import axios from 'axios';
-import { ArrowLeft, TrendingUp, Copy, Check, Users, Target, Star, Lightbulb, Tag, FileDown } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Copy, Check, Users, Target, Star, Lightbulb, Tag, FileDown, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
