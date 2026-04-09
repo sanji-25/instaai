@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/contexts/AuthContext';
-import { ArrowRight, TrendingUp, Target, Zap, Sparkles, BarChart3, Layers, LogOut, User } from 'lucide-react';
+import { ArrowRight, TrendingUp, Target, Zap, Sparkles, BarChart3, Layers, LogOut, User, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -122,6 +122,16 @@ const LandingPage = () => {
                 >
                   <Layers className="w-4 h-4" />
                   <span className="text-sm font-semibold">Batch</span>
+                </motion.button>
+              </Link>
+              <Link to="/scheduled-jobs">
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="flex items-center space-x-2 px-4 py-2 bg-white border border-[#E5E7EB] text-[#002FA7] rounded-sm hover:bg-[#F3F4F6] transition-colors"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span className="text-sm font-semibold">Scheduled</span>
                 </motion.button>
               </Link>
               <Link to="/analytics">

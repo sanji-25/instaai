@@ -1,0 +1,276 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import axios from 'axios';
+import { ArrowLeft, Calendar, Clock, Trash2, Plus, CheckCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+const ScheduledJobsPage = () => {
+  const navigate = useNavigate();
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [creating, setCreating] = useState(false);
+  
+  // Form state
+  const [name, setName] = useState('');
+  const [urls, setUrls] = useState('');
+  const [schedule, setSchedule] = useState('daily');
+  const [time, setTime] = useState('09:00');
+
+  useEffect(() => {
+    fetchJobs();
+  }, []);
+
+  const fetchJobs = async () => {
+    try {
+      setLoading(true);
+      const { data } = await axios.get(`${API}/scheduled-jobs`, { withCredentials: true });
+      setJobs(data);
+    } catch (error) {
+      console.error('Fetch jobs error:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createJob = async () => {
+    try {
+      setCreating(true);
+      const urlList = urls.split('\n').filter(u => u.trim());
+      
+      await axios.post(
+        `${API}/scheduled-jobs`,
+        { name, urls: urlList, schedule, time },
+        { withCredentials: true }
+      );
+      
+      setShowCreateForm(false);
+      setName('');
+      setUrls('');
+      setSchedule('daily');
+      setTime('09:00');
+      fetchJobs();
+    } catch (error) {
+      console.error('Create job error:', error);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const deleteJob = async (jobId) => {
+    try {
+      await axios.delete(`${API}/scheduled-jobs/${jobId}`, { withCredentials: true });
+      fetchJobs();
+    } catch (error) {
+      console.error('Delete job error:', error);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-white">
+      <motion.header
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="border-b border-[#E5E7EB] bg-white/90 backdrop-blur-md sticky top-0 z-50"
+      >
+        <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <Button onClick={() => navigate('/')} variant="ghost" className="hover:bg-[#F3F4F6]">
+                <ArrowLeft className="w-5 h-5" strokeWidth={1.5} />
+              </Button>
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 bg-[#002FA7] rounded-sm flex items-center justify-center">
+                  <Calendar className="w-6 h-6 text-white" strokeWidth={2} />
+                </div>
+                <h1 className="text-2xl font-bold text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+                  Scheduled Jobs
+                </h1>
+              </div>
+            </div>
+            <Button
+              onClick={() => setShowCreateForm(!showCreateForm)}
+              className="bg-[#002FA7] hover:bg-[#001F75] text-white"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              New Job
+            </Button>
+          </div>
+        </div>
+      </motion.header>
+
+      <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-8">
+        {showCreateForm && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="border border-[#E5E7EB] p-8 bg-white mb-8"
+          >
+            <h2 className="text-2xl font-bold text-[#0A0C10] mb-6" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+              Create Scheduled Job
+            </h2>
+            
+            <div className="space-y-6">
+              <div>
+                <Label htmlFor="job-name" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+                  Job Name
+                </Label>
+                <Input
+                  id="job-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Daily competitor analysis"
+                  className="rounded-sm"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="job-urls" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+                  Instagram URLs (one per line)
+                </Label>
+                <Textarea
+                  id="job-urls"
+                  value={urls}
+                  onChange={(e) => setUrls(e.target.value)}
+                  placeholder="https://instagram.com/nike&#10;https://instagram.com/adidas"
+                  className="min-h-[120px] font-mono text-sm"
+                />
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <Label htmlFor="job-schedule" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+                    Schedule
+                  </Label>
+                  <Select value={schedule} onValueChange={setSchedule}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="daily">Daily</SelectItem>
+                      <SelectItem value="weekly">Weekly (Monday)</SelectItem>
+                      <SelectItem value="monthly">Monthly (1st)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="job-time" className="text-sm font-medium text-[#0A0C10] mb-2 block">
+                    Time
+                  </Label>
+                  <Input
+                    id="job-time"
+                    type="time"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    className="rounded-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex space-x-4">
+                <Button
+                  onClick={createJob}
+                  disabled={!name || !urls || creating}
+                  className="bg-[#00A651] hover:bg-[#008A43] text-white"
+                >
+                  <CheckCircle className="w-5 h-5 mr-2" />
+                  {creating ? 'Creating...' : 'Create Job'}
+                </Button>
+                <Button
+                  onClick={() => setShowCreateForm(false)}
+                  variant="outline"
+                  className="border-[#E5E7EB]"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {loading ? (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 border-4 border-[#002FA7] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-[#4B5563]">Loading jobs...</p>
+          </div>
+        ) : jobs.length === 0 ? (
+          <div className="text-center py-12 border border-[#E5E7EB] rounded-sm">
+            <Calendar className="w-16 h-16 text-[#4B5563] mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-[#0A0C10] mb-2">No Scheduled Jobs</h3>
+            <p className="text-[#4B5563] mb-6">Create your first automated batch analysis job</p>
+            <Button onClick={() => setShowCreateForm(true)} className="bg-[#002FA7] hover:bg-[#001F75] text-white">
+              <Plus className="w-5 h-5 mr-2" />
+              Create Job
+            </Button>
+          </div>
+        ) : (
+          <div className="border border-[#E5E7EB] bg-white overflow-hidden">
+            <div className="p-6 border-b border-[#E5E7EB]">
+              <h3 className="text-xl font-bold text-[#0A0C10]" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
+                Active Jobs
+              </h3>
+            </div>
+            <div className="divide-y divide-[#E5E7EB]">
+              {jobs.map((job, index) => (
+                <motion.div
+                  key={job.job_id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.05 }}
+                  className="p-6 hover:bg-[#F3F4F6] transition-colors"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h4 className="text-lg font-bold text-[#0A0C10] mb-2">{job.name}</h4>
+                      <div className="flex items-center space-x-6 text-sm text-[#4B5563]">
+                        <div className="flex items-center space-x-2">
+                          <Calendar className="w-4 h-4" />
+                          <span className="capitalize">{job.schedule}</span>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Clock className="w-4 h-4" />
+                          <span>{job.time}</span>
+                        </div>
+                        <div>
+                          <span className="font-semibold">{job.urls.length}</span> profiles
+                        </div>
+                      </div>
+                      {job.last_run && (
+                        <div className="mt-2 text-xs text-[#4B5563]">
+                          Last run: {new Date(job.last_run).toLocaleString()} 
+                          {job.last_run_success !== undefined && (
+                            <span className="ml-2">
+                              ({job.last_run_success} success, {job.last_run_errors} errors)
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      onClick={() => deleteJob(job.job_id)}
+                      variant="ghost"
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="w-5 h-5" />
+                    </Button>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ScheduledJobsPage;

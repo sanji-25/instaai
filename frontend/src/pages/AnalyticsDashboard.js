@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import axios from 'axios';
-import { ArrowLeft, TrendingUp, BarChart3, PieChart, Activity, Users, Filter } from 'lucide-react';
+import { ArrowLeft, TrendingUp, BarChart3, PieChart, Activity, Users, Filter, Download, FileSpreadsheet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PieChart as RePieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -16,6 +16,8 @@ const AnalyticsDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [dateFilter, setDateFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
+
+  const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
   useEffect(() => {
     fetchAnalytics();
@@ -36,6 +38,16 @@ const AnalyticsDashboard = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const downloadCSV = () => {
+    const url = `${BACKEND_URL}/api/export/csv?date_filter=${dateFilter}&category_filter=${categoryFilter}`;
+    window.open(url, '_blank');
+  };
+
+  const downloadExcel = () => {
+    const url = `${BACKEND_URL}/api/export/excel?date_filter=${dateFilter}&category_filter=${categoryFilter}`;
+    window.open(url, '_blank');
   };
 
   if (loading) {
@@ -81,28 +93,38 @@ const AnalyticsDashboard = () => {
               </div>
             </div>
             <div className="flex items-center space-x-3">
-              <Filter className="w-5 h-5 text-[#4B5563]" />
-              <Select value={dateFilter} onValueChange={setDateFilter}>
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder="Time range" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Time</SelectItem>
-                  <SelectItem value="7days">Last 7 Days</SelectItem>
-                  <SelectItem value="30days">Last 30 Days</SelectItem>
-                  <SelectItem value="90days">Last 90 Days</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-[120px]">
-                  <SelectValue placeholder="Category" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  <SelectItem value="B2B">B2B Only</SelectItem>
-                  <SelectItem value="B2C">B2C Only</SelectItem>
-                </SelectContent>
-              </Select>
+              <Button onClick={downloadCSV} variant="outline" className="border-[#E5E7EB]">
+                <Download className="w-4 h-4 mr-2" />
+                CSV
+              </Button>
+              <Button onClick={downloadExcel} className="bg-[#00A651] hover:bg-[#008A43] text-white">
+                <FileSpreadsheet className="w-4 h-4 mr-2" />
+                Excel
+              </Button>
+              <div className="border-l border-[#E5E7EB] pl-3 flex items-center space-x-3">
+                <Filter className="w-5 h-5 text-[#4B5563]" />
+                <Select value={dateFilter} onValueChange={setDateFilter}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Time range" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Time</SelectItem>
+                    <SelectItem value="7days">Last 7 Days</SelectItem>
+                    <SelectItem value="30days">Last 30 Days</SelectItem>
+                    <SelectItem value="90days">Last 90 Days</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                  <SelectTrigger className="w-[120px]">
+                    <SelectValue placeholder="Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="B2B">B2B Only</SelectItem>
+                    <SelectItem value="B2C">B2C Only</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </div>

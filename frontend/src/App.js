@@ -10,6 +10,7 @@ import AnalysisDashboard from './pages/AnalysisDashboard';
 import ComparisonDashboard from './pages/ComparisonDashboard';
 import AnalyticsDashboard from './pages/AnalyticsDashboard';
 import BatchAnalysis from './pages/BatchAnalysis';
+import ScheduledJobsPage from './pages/ScheduledJobsPage';
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
             <Route path="/comparison" element={<ProtectedRoute><ComparisonDashboard /></ProtectedRoute>} />
             <Route path="/analytics" element={<ProtectedRoute><AnalyticsDashboard /></ProtectedRoute>} />
             <Route path="/batch" element={<ProtectedRoute><BatchAnalysis /></ProtectedRoute>} />
+            <Route path="/scheduled-jobs" element={<ProtectedRoute><ScheduledJobsPage /></ProtectedRoute>} />
           </Routes>
         </AuthProvider>
       </BrowserRouter>
