@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,11 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
-
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+import json
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,46 +26,341 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Models
+class InstagramProfile(BaseModel):
+    url: str
+    bio: Optional[str] = ""
+    captions: Optional[str] = ""
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class AnalyzeRequest(BaseModel):
+    profile: InstagramProfile
+
+class CompareRequest(BaseModel):
+    profile1: InstagramProfile
+    profile2: InstagramProfile
+
+class ServiceTag(BaseModel):
+    name: str
+    confidence: str
+
+class ProfileAnalysis(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
+    url: str
+    business_name: str
+    category: str
+    followers_count: str
+    interest_level: str
+    service_tags: List[ServiceTag]
+    target_audience: str
+    content_themes: List[str]
+    keywords: List[str]
+    business_score: float
+    ai_insight: str
+    recommendations: List[str]
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class MarketGapAnalysis(BaseModel):
+    unique_to_profile1: List[str]
+    unique_to_profile2: List[str]
+    shared_services: List[str]
+    competitive_advantage_1: str
+    competitive_advantage_2: str
 
-# Add your routes to the router instead of directly to app
+class ComparisonAnalysis(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    profile1_analysis: ProfileAnalysis
+    profile2_analysis: ProfileAnalysis
+    market_gap_analysis: MarketGapAnalysis
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# AI Analysis Engine
+async def analyze_profile_with_ai(profile: InstagramProfile) -> ProfileAnalysis:
+    """Use AI to analyze Instagram profile and extract business intelligence."""
+    
+    api_key = os.environ.get('EMERGENT_LLM_KEY')
+    
+    # Create analysis prompt
+    prompt = f"""Analyze this Instagram business profile and transform it into professional business intelligence.
+
+Profile URL: {profile.url}
+Bio: {profile.bio if profile.bio else 'Not provided'}
+Recent Captions/Content: {profile.captions if profile.captions else 'Not provided'}
+
+Provide analysis in the following JSON format:
+{{
+  "business_name": "extracted business/brand name",
+  "category": "B2B" or "B2C",
+  "followers_count": "estimated or 'N/A' if not provided",
+  "interest_level": "High", "Medium", or "Low",
+  "service_tags": [
+    {{"name": "service name", "confidence": "High/Medium/Low"}}
+  ],
+  "target_audience": "brief description of who they serve",
+  "content_themes": ["theme1", "theme2", "theme3"],
+  "keywords": ["keyword1", "keyword2", "keyword3"],
+  "business_score": 7.5,
+  "ai_insight": "2-3 sentences explaining profile's key strengths and business strategy",
+  "recommendations": [
+    "Improve reels frequency to boost engagement",
+    "Add clear CTA in bio",
+    "Diversify content themes"
+  ]
+}}
+
+Analysis Guidelines:
+- business_name: Extract from bio or username, format professionally
+- category: B2B (SaaS, Agencies, Consulting) or B2C (Creators, Local Brands, E-commerce)
+- followers_count: If mentioned in bio/captions, extract it; otherwise estimate or mark 'N/A'
+- interest_level: High (clear offering, active), Medium (some clarity), Low (unclear business)
+- service_tags: List 3-5 specific services with confidence levels
+- target_audience: Who they serve (e.g., "Small businesses seeking digital marketing")
+- content_themes: 3-5 main themes (Educational, Promotional, Behind-the-scenes, Portfolio, etc.)
+- keywords: 5-8 relevant business keywords/tags
+- business_score: Overall score 0-10 based on clarity, professionalism, engagement potential
+- ai_insight: Executive summary of what makes this profile effective or what's missing
+- recommendations: 3-5 specific, actionable improvements for better business results
+
+Return ONLY valid JSON, no additional text."""
+    
+    try:
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"analysis-{uuid.uuid4()}",
+            system_message="You are a business intelligence analyst specializing in social media profile analysis. Always respond with valid JSON only."
+        ).with_model("openai", "gpt-5.2")
+        
+        user_message = UserMessage(text=prompt)
+        response = await chat.send_message(user_message)
+        
+        # Parse AI response
+        response_text = response.strip()
+        if response_text.startswith('```json'):
+            response_text = response_text[7:]
+        if response_text.startswith('```'):
+            response_text = response_text[3:]
+        if response_text.endswith('```'):
+            response_text = response_text[:-3]
+        
+        analysis_data = json.loads(response_text.strip())
+        
+        # Create ProfileAnalysis object
+        return ProfileAnalysis(
+            url=profile.url,
+            business_name=analysis_data['business_name'],
+            category=analysis_data['category'],
+            followers_count=analysis_data['followers_count'],
+            interest_level=analysis_data['interest_level'],
+            service_tags=[ServiceTag(**tag) for tag in analysis_data['service_tags']],
+            target_audience=analysis_data['target_audience'],
+            content_themes=analysis_data['content_themes'],
+            keywords=analysis_data['keywords'],
+            business_score=analysis_data['business_score'],
+            ai_insight=analysis_data['ai_insight'],
+            recommendations=analysis_data['recommendations']
+        )
+    except Exception as e:
+        logging.error(f"AI analysis error: {str(e)}")
+        # Fallback to deterministic analysis
+        return create_fallback_analysis(profile)
+
+def create_fallback_analysis(profile: InstagramProfile) -> ProfileAnalysis:
+    """Create a deterministic analysis when AI fails."""
+    text = f"{profile.bio} {profile.captions}".lower()
+    
+    # Extract business name (simplified)
+    business_name = "Business Profile"
+    if profile.url:
+        try:
+            username = profile.url.split('/')[-1].replace('@', '')
+            business_name = username.replace('_', ' ').title()
+        except:
+            pass
+    
+    # Determine category
+    b2b_keywords = ['saas', 'agency', 'consulting', 'marketing', 'seo', 'development', 'design agency', 'b2b']
+    b2c_keywords = ['shop', 'creator', 'influencer', 'local', 'handmade', 'boutique', 'coffee', 'food']
+    
+    b2b_score = sum(1 for keyword in b2b_keywords if keyword in text)
+    b2c_score = sum(1 for keyword in b2c_keywords if keyword in text)
+    
+    category = "B2B" if b2b_score > b2c_score else "B2C"
+    
+    # Determine interest level
+    clarity_indicators = ['contact', 'email', 'book', 'consultation', 'portfolio', 'services']
+    clarity_score = sum(1 for indicator in clarity_indicators if indicator in text)
+    
+    if clarity_score >= 3:
+        interest_level = "High"
+    elif clarity_score >= 1:
+        interest_level = "Medium"
+    else:
+        interest_level = "Low"
+    
+    # Extract service tags
+    service_keywords = {
+        'seo': 'SEO', 'design': 'Design', 'marketing': 'Marketing',
+        'development': 'Development', 'consulting': 'Consulting',
+        'branding': 'Branding', 'content': 'Content Creation'
+    }
+    
+    service_tags = [
+        ServiceTag(name=service, confidence="Medium")
+        for keyword, service in service_keywords.items()
+        if keyword in text
+    ]
+    
+    if not service_tags:
+        service_tags = [ServiceTag(name="General Services", confidence="Low")]
+    
+    # Calculate business score
+    business_score = min((clarity_score * 1.5 + len(service_tags)) / 2, 10)
+    
+    return ProfileAnalysis(
+        url=profile.url,
+        business_name=business_name,
+        category=category,
+        followers_count="N/A",
+        interest_level=interest_level,
+        service_tags=service_tags,
+        target_audience=f"{'Businesses' if category == 'B2B' else 'Consumers'} seeking {category.lower()} solutions",
+        content_themes=["Professional", "Business"],
+        keywords=["business", category.lower(), "services"],
+        business_score=business_score,
+        ai_insight=f"This {category} profile shows {interest_level.lower()} business potential with clear service offerings in their described areas.",
+        recommendations=[
+            "Add clear call-to-action in bio",
+            "Increase posting frequency for better visibility",
+            "Showcase customer testimonials or case studies"
+        ]
+    )
+
+async def perform_market_gap_analysis(profile1: ProfileAnalysis, profile2: ProfileAnalysis) -> MarketGapAnalysis:
+    """Analyze competitive differences between two profiles."""
+    
+    api_key = os.environ.get('EMERGENT_LLM_KEY')
+    
+    prompt = f"""Compare these two business profiles and identify market gaps and competitive advantages.
+
+Profile 1: {profile1.business_name}
+- Category: {profile1.category}
+- Services: {', '.join([tag.name for tag in profile1.service_tags])}
+- Target Audience: {profile1.target_audience}
+- Business Score: {profile1.business_score}/10
+
+Profile 2: {profile2.business_name}
+- Category: {profile2.category}
+- Services: {', '.join([tag.name for tag in profile2.service_tags])}
+- Target Audience: {profile2.target_audience}
+- Business Score: {profile2.business_score}/10
+
+Provide analysis in JSON format:
+{{
+  "unique_to_profile1": ["service1", "service2"],
+  "unique_to_profile2": ["service1", "service2"],
+  "shared_services": ["service1"],
+  "competitive_advantage_1": "description",
+  "competitive_advantage_2": "description"
+}}
+
+Return ONLY valid JSON."""
+    
+    try:
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"compare-{uuid.uuid4()}",
+            system_message="You are a competitive analysis expert. Always respond with valid JSON only."
+        ).with_model("openai", "gpt-5.2")
+        
+        user_message = UserMessage(text=prompt)
+        response = await chat.send_message(user_message)
+        
+        response_text = response.strip()
+        if response_text.startswith('```json'):
+            response_text = response_text[7:]
+        if response_text.startswith('```'):
+            response_text = response_text[3:]
+        if response_text.endswith('```'):
+            response_text = response_text[:-3]
+        
+        gap_data = json.loads(response_text.strip())
+        
+        return MarketGapAnalysis(**gap_data)
+    except Exception as e:
+        logging.error(f"Market gap analysis error: {str(e)}")
+        # Fallback analysis
+        services1 = set([tag.name for tag in profile1.service_tags])
+        services2 = set([tag.name for tag in profile2.service_tags])
+        
+        return MarketGapAnalysis(
+            unique_to_profile1=list(services1 - services2),
+            unique_to_profile2=list(services2 - services1),
+            shared_services=list(services1 & services2),
+            competitive_advantage_1=f"Specializes in {profile1.category} with {profile1.business_score}/10 business score",
+            competitive_advantage_2=f"Specializes in {profile2.category} with {profile2.business_score}/10 business score"
+        )
+
+# API Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "ThaFam Instagram Business Intelligence API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+@api_router.post("/analyze", response_model=ProfileAnalysis)
+async def analyze_profile(request: AnalyzeRequest):
+    """Analyze a single Instagram profile."""
+    try:
+        analysis = await analyze_profile_with_ai(request.profile)
+        
+        # Store in database
+        doc = analysis.model_dump()
+        doc['timestamp'] = doc['timestamp'].isoformat()
+        await db.profile_analyses.insert_one(doc)
+        
+        return analysis
+    except Exception as e:
+        logging.error(f"Analysis error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.post("/compare", response_model=ComparisonAnalysis)
+async def compare_profiles(request: CompareRequest):
+    """Compare two Instagram profiles for competitive analysis."""
+    try:
+        # Analyze both profiles
+        profile1_analysis = await analyze_profile_with_ai(request.profile1)
+        profile2_analysis = await analyze_profile_with_ai(request.profile2)
+        
+        # Perform market gap analysis
+        gap_analysis = await perform_market_gap_analysis(profile1_analysis, profile2_analysis)
+        
+        comparison = ComparisonAnalysis(
+            profile1_analysis=profile1_analysis,
+            profile2_analysis=profile2_analysis,
+            market_gap_analysis=gap_analysis
+        )
+        
+        # Store in database
+        doc = comparison.model_dump()
+        doc['timestamp'] = doc['timestamp'].isoformat()
+        doc['profile1_analysis']['timestamp'] = doc['profile1_analysis']['timestamp'].isoformat()
+        doc['profile2_analysis']['timestamp'] = doc['profile2_analysis']['timestamp'].isoformat()
+        await db.comparison_analyses.insert_one(doc)
+        
+        return comparison
+    except Exception as e:
+        logging.error(f"Comparison error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/history", response_model=List[ProfileAnalysis])
+async def get_analysis_history():
+    """Get recent analysis history."""
+    analyses = await db.profile_analyses.find({}, {"_id": 0}).sort("timestamp", -1).limit(10).to_list(10)
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    for analysis in analyses:
+        if isinstance(analysis['timestamp'], str):
+            analysis['timestamp'] = datetime.fromisoformat(analysis['timestamp'])
     
-    return status_checks
+    return analyses
 
 # Include the router in the main app
 app.include_router(api_router)
