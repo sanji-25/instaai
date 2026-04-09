@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, TrendingUp, Target, Zap, Sparkles, BarChart3, Layers } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { ArrowRight, TrendingUp, Target, Zap, Sparkles, BarChart3, Layers, LogOut, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -10,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 
 const LandingPage = () => {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [comparisonMode, setComparisonMode] = useState(false);
   const [profile1Url, setProfile1Url] = useState('');
   const [profile1Bio, setProfile1Bio] = useState('');
@@ -132,9 +134,24 @@ const LandingPage = () => {
                   <span className="text-sm font-semibold">Analytics</span>
                 </motion.button>
               </Link>
-              <div className="text-xs tracking-[0.2em] uppercase font-bold text-[#4B5563]" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
-                Business Intel API
-              </div>
+              
+              {user && (
+                <div className="flex items-center space-x-3 pl-4 border-l border-[#E5E7EB]">
+                  <div className="flex items-center space-x-2">
+                    <User className="w-4 h-4 text-[#4B5563]" />
+                    <span className="text-sm text-[#4B5563]">{user.name}</span>
+                  </div>
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={logout}
+                    className="flex items-center space-x-2 px-3 py-2 bg-[#F3F4F6] text-[#4B5563] rounded-sm hover:bg-[#E5E7EB] transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span className="text-sm font-semibold">Logout</span>
+                  </motion.button>
+                </div>
+              )}
             </motion.div>
           </div>
         </div>
