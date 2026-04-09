@@ -5,17 +5,23 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 import json
 import aiohttp
 import re
+import asyncio
+import resend
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+
+# Resend configuration
+resend.api_key = os.environ.get('RESEND_API_KEY', '')
+SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'onboarding@resend.dev')
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -41,6 +47,15 @@ class AnalyzeRequest(BaseModel):
 class CompareRequest(BaseModel):
     profile1: InstagramProfile
     profile2: InstagramProfile
+
+class BatchAnalyzeRequest(BaseModel):
+    urls: List[str]
+    auto_fetch: Optional[bool] = True
+
+class EmailReportRequest(BaseModel):
+    recipient_email: EmailStr
+    analysis_id: str
+    business_name: str
 
 class ServiceTag(BaseModel):
     name: str
@@ -441,11 +456,29 @@ async def get_analysis_history():
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/analytics")
-async def get_analytics():
-    """Get analytics data for dashboard."""
+async def get_analytics(
+    date_filter: Optional[str] = "all",  # "7days", "30days", "90days", "all"
+    category_filter: Optional[str] = "all"  # "all", "B2B", "B2C"
+):
+    """Get analytics data for dashboard with filters."""
     try:
-        # Get all analyses
-        all_analyses = await db.profile_analyses.find({}, {"_id": 0}).to_list(1000)
+        # Build query based on filters
+        query = {}
+        
+        # Date filter
+        if date_filter != "all":
+            days_map = {"7days": 7, "30days": 30, "90days": 90}
+            days = days_map.get(date_filter, 0)
+            if days > 0:
+                cutoff_date = datetime.now(timezone.utc) - timedelta(days=days)
+                query["timestamp"] = {"$gte": cutoff_date.isoformat()}
+        
+        # Category filter
+        if category_filter and category_filter != "all":
+            query["category"] = category_filter
+        
+        # Get filtered analyses
+        all_analyses = await db.profile_analyses.find(query, {"_id": 0}).to_list(1000)
         
         if not all_analyses:
             return {
@@ -495,6 +528,158 @@ async def get_analytics():
     except Exception as e:
         logging.error(f"Analytics error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/batch-analyze")
+async def batch_analyze_profiles(request: BatchAnalyzeRequest):
+    """Analyze multiple Instagram profiles in batch."""
+    try:
+        results = []
+        errors = []
+        
+        for url in request.urls[:10]:  # Limit to 10 URLs
+            try:
+                profile = InstagramProfile(url=url.strip(), auto_fetch=request.auto_fetch)
+                
+                # Auto-fetch if enabled
+                if profile.auto_fetch:
+                    instagram_data = await fetch_instagram_data(profile.url)
+                    if instagram_data.get('success'):
+                        profile.bio = instagram_data.get('bio', '')
+                        profile.captions = instagram_data.get('captions', '')
+                
+                # Analyze
+                analysis = await analyze_profile_with_ai(profile)
+                
+                # Store in database
+                doc = analysis.model_dump()
+                doc['timestamp'] = doc['timestamp'].isoformat()
+                await db.profile_analyses.insert_one(doc)
+                
+                results.append(analysis)
+                
+            except Exception as e:
+                logging.error(f"Batch analysis error for {url}: {str(e)}")
+                errors.append({"url": url, "error": str(e)})
+        
+        return {
+            "success": True,
+            "total_processed": len(results),
+            "total_errors": len(errors),
+            "results": results,
+            "errors": errors
+        }
+    except Exception as e:
+        logging.error(f"Batch analysis error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/email-report")
+async def email_report(request: EmailReportRequest):
+    """Send business intelligence report via email."""
+    try:
+        # Get analysis from database
+        analysis = await db.profile_analyses.find_one(
+            {"id": request.analysis_id},
+            {"_id": 0}
+        )
+        
+        if not analysis:
+            raise HTTPException(status_code=404, detail="Analysis not found")
+        
+        # Create HTML email
+        html_content = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #002FA7; color: white; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; background-color: #f9f9f9; }}
+                .metric {{ margin: 15px 0; padding: 15px; background-color: white; border-left: 4px solid #002FA7; }}
+                .metric-label {{ font-size: 12px; color: #666; text-transform: uppercase; }}
+                .metric-value {{ font-size: 24px; font-weight: bold; color: #002FA7; }}
+                .section {{ margin: 20px 0; }}
+                .section-title {{ font-size: 14px; font-weight: bold; color: #002FA7; text-transform: uppercase; margin-bottom: 10px; }}
+                .tag {{ display: inline-block; padding: 5px 10px; margin: 5px; background-color: #002FA7; color: white; border-radius: 3px; font-size: 12px; }}
+                .footer {{ text-align: center; padding: 20px; color: #666; font-size: 12px; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h1>Business Intelligence Report</h1>
+                    <p>{analysis.get('business_name', 'N/A')}</p>
+                </div>
+                
+                <div class="content">
+                    <div class="metric">
+                        <div class="metric-label">Business Score</div>
+                        <div class="metric-value">{analysis.get('business_score', 0)}/10</div>
+                    </div>
+                    
+                    <div class="metric">
+                        <div class="metric-label">Category</div>
+                        <div class="metric-value">{analysis.get('category', 'N/A')}</div>
+                    </div>
+                    
+                    <div class="metric">
+                        <div class="metric-label">Interest Level</div>
+                        <div class="metric-value">{analysis.get('interest_level', 'N/A')}</div>
+                    </div>
+                    
+                    <div class="section">
+                        <div class="section-title">Target Audience</div>
+                        <p>{analysis.get('target_audience', 'N/A')}</p>
+                    </div>
+                    
+                    <div class="section">
+                        <div class="section-title">Identified Services</div>
+                        {''.join([f'<span class="tag">{tag.get("name", "")}</span>' for tag in analysis.get('service_tags', [])])}
+                    </div>
+                    
+                    <div class="section">
+                        <div class="section-title">AI-Generated Insight</div>
+                        <p>{analysis.get('ai_insight', 'N/A')}</p>
+                    </div>
+                    
+                    <div class="section">
+                        <div class="section-title">Recommendations</div>
+                        <ol>
+                            {''.join([f'<li>{rec}</li>' for rec in analysis.get('recommendations', [])])}
+                        </ol>
+                    </div>
+                </div>
+                
+                <div class="footer">
+                    <p>Generated by ThaFam Intelligence API</p>
+                    <p>{analysis.get('url', '')}</p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        # Send email using Resend
+        params = {
+            "from": SENDER_EMAIL,
+            "to": [request.recipient_email],
+            "subject": f"Business Intelligence Report: {request.business_name}",
+            "html": html_content
+        }
+        
+        email_response = await asyncio.to_thread(resend.Emails.send, params)
+        
+        return {
+            "success": True,
+            "message": f"Report sent to {request.recipient_email}",
+            "email_id": email_response.get("id")
+        }
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Email send error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to send email: {str(e)}")
 
 # Include the router in the main app
 app.include_router(api_router)
