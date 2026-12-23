@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -6,7 +6,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import { ArrowLeft, TrendingUp, Copy, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 const API = `${BACKEND_URL}/api`;
 
 const ComparisonDashboard = () => {
@@ -14,8 +14,23 @@ const ComparisonDashboard = () => {
   const navigate = useNavigate();
   const [comparison, setComparison] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const { profile1, profile2 } = location.state || {};
+
+  const compareProfiles = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const response = await axios.post(`${API}/compare`, { profile1, profile2 });
+      setComparison(response.data);
+    } catch (err) {
+      console.error('Comparison error:', err);
+      setError(err.response?.data?.detail || 'Failed to compare profiles. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, [profile1, profile2]);
 
   useEffect(() => {
     if (!profile1 || !profile2) {
@@ -23,19 +38,7 @@ const ComparisonDashboard = () => {
       return;
     }
     compareProfiles();
-  }, []);
-
-  const compareProfiles = async () => {
-    try {
-      setLoading(true);
-      const response = await axios.post(`${API}/compare`, { profile1, profile2 });
-      setComparison(response.data);
-    } catch (error) {
-      console.error('Comparison error:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [profile1, profile2, navigate, compareProfiles]);
 
   const copyToClipboard = () => {
     if (!comparison) return;
@@ -47,7 +50,7 @@ const ComparisonDashboard = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
+      <div className="min-h-screen bg-background flex items-center justify-center">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -64,11 +67,20 @@ const ComparisonDashboard = () => {
     );
   }
 
-  if (!comparison) return null;
+  if (error || !comparison) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="max-w-md w-full border border-border bg-card p-8 text-center">
+          <p className="text-destructive font-semibold mb-4">{error || 'No comparison data available.'}</p>
+          <Button onClick={() => navigate('/')} className="bg-[#002FA7] hover:bg-[#001F75] text-white">Back to Home</Button>
+        </div>
+      </div>
+    );
+  }
 
   const ProfileCard = ({ analysis, profileNum, avatarUrl }) => {
     const categoryColor = analysis.category === 'B2B' ? 'bg-[#002FA7]' : 'bg-[#FFD600]';
-    const categoryTextColor = analysis.category === 'B2B' ? 'text-white' : 'text-foreground';
+    const categoryTextColor = analysis.category === 'B2B' ? 'text-white' : 'text-[#0A0C10]';
     const interestLevelColor = {
       'High': 'bg-[#00A651]',
       'Medium': 'bg-[#FFD600]',
@@ -83,17 +95,18 @@ const ComparisonDashboard = () => {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
         whileHover={{ y: -5 }}
-        className="border border-border bg-white hover:shadow-lg transition-all duration-300"
+        className="border border-border bg-card hover:shadow-lg transition-all duration-300"
         data-testid={`profile-${profileNum}-card`}
       >
         {/* Profile Header */}
         <div className="p-6 border-b border-border bg-muted">
           <div className="flex items-center space-x-4 mb-3">
             <img
-              src={avatarUrl}
+              src={analysis.profile_picture_url || avatarUrl}
               alt={`Profile ${profileNum}`}
               className="w-16 h-16 rounded-sm object-cover border border-border"
               data-testid={`profile-${profileNum}-avatar`}
+              onError={(e) => { e.currentTarget.src = avatarUrl; }}
             />
             <div className="flex-1">
               <h3 className="text-xl font-bold text-foreground mb-2" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }} data-testid={`profile-${profileNum}-name`}>
@@ -179,12 +192,12 @@ const ComparisonDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-background">
       {/* Header */}
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="border-b border-border bg-white/90 backdrop-blur-md sticky top-0 z-50"
+        className="border-b border-border bg-background/90 backdrop-blur-md sticky top-0 z-50"
       >
         <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-6">
           <div className="flex items-center justify-between">
@@ -243,7 +256,7 @@ const ComparisonDashboard = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.4 }}
           whileHover={{ y: -3 }}
-          className="border border-border bg-white p-8 mb-8 hover:shadow-lg transition-all duration-300"
+          className="border border-border bg-card p-8 mb-8 hover:shadow-lg transition-all duration-300"
           data-testid="market-gap-analysis"
         >
           <h2 className="text-2xl sm:text-3xl tracking-tight font-semibold text-foreground mb-6 pb-4 border-b border-border" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>

@@ -1,6 +1,3 @@
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
+from storage import create_store
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+store = create_store()

@@ -7,7 +7,7 @@ import { ArrowLeft, TrendingUp, Copy, Check, Users, Target, Star, Lightbulb, Tag
 import { Button } from '@/components/ui/button';
 import jsPDF from 'jspdf';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 const API = `${BACKEND_URL}/api`;
 
 const AnalysisDashboard = () => {
@@ -15,6 +15,7 @@ const AnalysisDashboard = () => {
   const navigate = useNavigate();
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const profile = location.state?.profile;
@@ -32,10 +33,12 @@ const AnalysisDashboard = () => {
   const analyzeProfile = async () => {
     try {
       setLoading(true);
+      setError('');
       const response = await axios.post(`${API}/analyze`, { profile });
       setAnalysis(response.data);
-    } catch (error) {
-      console.error('Analysis error:', error);
+    } catch (err) {
+      console.error('Analysis error:', err);
+      setError(err.response?.data?.detail || 'Failed to analyze this profile. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -65,14 +68,14 @@ const AnalysisDashboard = () => {
       yPos += 15;
 
       pdf.setFontSize(18);
-      pdf.text(analysis.business_name, margin, yPos);
+      pdf.text(String(analysis.business_name || 'Business Profile'), margin, yPos);
       yPos += 12;
 
       pdf.setFontSize(9);
       pdf.setTextColor(75, 85, 99);
-      pdf.text(analysis.url, margin, yPos);
+      pdf.text(String(analysis.url || ''), margin, yPos);
       yPos += 8;
-      pdf.text(`${analysis.followers_count} followers`, margin, yPos);
+      pdf.text(`${analysis.followers_count || 'N/A'} followers`, margin, yPos);
       yPos += 15;
 
       pdf.setFontSize(12);
@@ -81,7 +84,7 @@ const AnalysisDashboard = () => {
       pdf.setFontSize(32);
       const scoreColor = analysis.business_score >= 7 ? [0, 166, 81] : analysis.business_score >= 5 ? [255, 214, 0] : [255, 59, 48];
       pdf.setTextColor(...scoreColor);
-      pdf.text(`${analysis.business_score}/10`, margin, yPos + 12);
+      pdf.text(`${analysis.business_score ?? 0}/10`, margin, yPos + 12);
       yPos += 25;
 
       pdf.setFontSize(12);
@@ -90,7 +93,7 @@ const AnalysisDashboard = () => {
       yPos += 8;
       pdf.setFontSize(10);
       pdf.setTextColor(75, 85, 99);
-      analysis.service_tags.forEach((tag) => {
+      (analysis.service_tags || []).forEach((tag) => {
         if (yPos > pageHeight - 30) { pdf.addPage(); yPos = margin; }
         pdf.text(`- ${tag.name} (${tag.confidence})`, margin + 5, yPos);
         yPos += 6;
@@ -103,7 +106,7 @@ const AnalysisDashboard = () => {
       yPos += 8;
       pdf.setFontSize(10);
       pdf.setTextColor(75, 85, 99);
-      const insightLines = pdf.splitTextToSize(analysis.ai_insight, pageWidth - 2 * margin);
+      const insightLines = pdf.splitTextToSize(String(analysis.ai_insight || ''), pageWidth - 2 * margin);
       pdf.text(insightLines, margin, yPos);
       yPos += (insightLines.length * 6) + 15;
 
@@ -114,16 +117,16 @@ const AnalysisDashboard = () => {
       yPos += 8;
       pdf.setFontSize(10);
       pdf.setTextColor(75, 85, 99);
-      analysis.recommendations.forEach((rec, i) => {
+      (analysis.recommendations || []).forEach((rec, i) => {
         if (yPos > pageHeight - 20) { pdf.addPage(); yPos = margin; }
         const recLines = pdf.splitTextToSize(`${i + 1}. ${rec}`, pageWidth - 2 * margin - 5);
         pdf.text(recLines, margin, yPos);
         yPos += (recLines.length * 6) + 4;
       });
 
-      pdf.save(`${analysis.business_name.replace(/[^a-zA-Z0-9]/g, '_')}_Business_Report.pdf`);
-    } catch (error) {
-      console.error('PDF generation error:', error);
+      pdf.save(`${String(analysis.business_name || 'Business').replace(/[^a-zA-Z0-9]/g, '_')}_Business_Report.pdf`);
+    } catch (err) {
+      console.error('PDF generation error:', err);
     } finally {
       setDownloadingPdf(false);
     }
@@ -140,7 +143,16 @@ const AnalysisDashboard = () => {
     );
   }
 
-  if (!analysis) return null;
+  if (error || !analysis) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="max-w-md w-full border border-border bg-card p-8 text-center">
+          <p className="text-destructive font-semibold mb-4">{error || 'No analysis data available.'}</p>
+          <Button onClick={() => navigate('/')} className="bg-[#002FA7] hover:bg-[#001F75] text-white">Back to Home</Button>
+        </div>
+      </div>
+    );
+  }
 
   const categoryColor = analysis.category === 'B2B' ? 'bg-[#002FA7]' : 'bg-[#FFD600]';
   const categoryTextColor = analysis.category === 'B2B' ? 'text-white' : 'text-[#0A0C10]';

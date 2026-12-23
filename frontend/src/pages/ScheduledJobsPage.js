@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 import ThemeToggle from '@/components/ThemeToggle';
-import { ArrowLeft, Calendar, Clock, Trash2, Plus, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, Trash2, Plus, CheckCircle, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 const API = `${BACKEND_URL}/api`;
 
 const ScheduledJobsPage = () => {
@@ -19,6 +19,8 @@ const ScheduledJobsPage = () => {
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [runningJobId, setRunningJobId] = useState(null);
+  const [error, setError] = useState('');
   
   // Form state
   const [name, setName] = useState('');
@@ -33,10 +35,12 @@ const ScheduledJobsPage = () => {
   const fetchJobs = async () => {
     try {
       setLoading(true);
+      setError('');
       const { data } = await axios.get(`${API}/scheduled-jobs`, { withCredentials: true });
       setJobs(data);
-    } catch (error) {
-      console.error('Fetch jobs error:', error);
+    } catch (err) {
+      console.error('Fetch jobs error:', err);
+      setError(err.response?.data?.detail || 'Failed to load scheduled jobs.');
     } finally {
       setLoading(false);
     }
@@ -45,6 +49,7 @@ const ScheduledJobsPage = () => {
   const createJob = async () => {
     try {
       setCreating(true);
+      setError('');
       const urlList = urls.split('\n').filter(u => u.trim());
       
       await axios.post(
@@ -59,19 +64,36 @@ const ScheduledJobsPage = () => {
       setSchedule('daily');
       setTime('09:00');
       fetchJobs();
-    } catch (error) {
-      console.error('Create job error:', error);
+    } catch (err) {
+      console.error('Create job error:', err);
+      setError(err.response?.data?.detail || 'Failed to create scheduled job.');
     } finally {
       setCreating(false);
     }
   };
 
+  const runJobNow = async (jobId) => {
+    try {
+      setRunningJobId(jobId);
+      setError('');
+      await axios.post(`${API}/scheduled-jobs/${jobId}/run`, {}, { withCredentials: true });
+      fetchJobs();
+    } catch (err) {
+      console.error('Run job error:', err);
+      setError(err.response?.data?.detail || 'Failed to run scheduled job.');
+    } finally {
+      setRunningJobId(null);
+    }
+  };
+
   const deleteJob = async (jobId) => {
     try {
+      setError('');
       await axios.delete(`${API}/scheduled-jobs/${jobId}`, { withCredentials: true });
       fetchJobs();
-    } catch (error) {
-      console.error('Delete job error:', error);
+    } catch (err) {
+      console.error('Delete job error:', err);
+      setError(err.response?.data?.detail || 'Failed to delete scheduled job.');
     }
   };
 
@@ -112,6 +134,11 @@ const ScheduledJobsPage = () => {
       </motion.header>
 
       <div className="w-full max-w-[1440px] mx-auto px-4 md:px-8 py-8">
+        {error && (
+          <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-sm text-sm text-red-600 dark:text-red-400">
+            {error}
+          </div>
+        )}
         {showCreateForm && (
           <motion.div
             initial={{ opacity: 0, y: -20 }}
@@ -217,13 +244,13 @@ const ScheduledJobsPage = () => {
             </Button>
           </div>
         ) : (
-          <div className="border border-border bg-background overflow-hidden">
+          <div className="border border-border bg-card overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-xl font-bold text-foreground" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                 Active Jobs
               </h3>
             </div>
-            <div className="divide-y divide-[#E5E7EB]">
+            <div className="divide-y divide-border">
               {jobs.map((job, index) => (
                 <motion.div
                   key={job.job_id}
@@ -259,13 +286,24 @@ const ScheduledJobsPage = () => {
                         </div>
                       )}
                     </div>
-                    <Button
-                      onClick={() => deleteJob(job.job_id)}
-                      variant="ghost"
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                    >
-                      <Trash2 className="w-5 h-5" />
-                    </Button>
+                    <div className="flex items-center space-x-2">
+                      <Button
+                        onClick={() => runJobNow(job.job_id)}
+                        disabled={runningJobId === job.job_id}
+                        variant="outline"
+                        className="border-border"
+                      >
+                        <Play className="w-4 h-4 mr-1" />
+                        {runningJobId === job.job_id ? 'Running...' : 'Run Now'}
+                      </Button>
+                      <Button
+                        onClick={() => deleteJob(job.job_id)}
+                        variant="ghost"
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </Button>
+                    </div>
                   </div>
                 </motion.div>
               ))}

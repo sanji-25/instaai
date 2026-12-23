@@ -8,13 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 const API = `${BACKEND_URL}/api`;
 
 const BatchAnalysis = () => {
   const navigate = useNavigate();
   const [urls, setUrls] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [results, setResults] = useState(null);
 
   const handleBatchAnalyze = async () => {
@@ -25,6 +26,7 @@ const BatchAnalysis = () => {
 
     try {
       setLoading(true);
+      setError('');
       setResults(null);
       
       const response = await axios.post(`${API}/batch-analyze`, {
@@ -33,8 +35,9 @@ const BatchAnalysis = () => {
       });
       
       setResults(response.data);
-    } catch (error) {
-      console.error('Batch analysis error:', error);
+    } catch (err) {
+      console.error('Batch analysis error:', err);
+      setError(err.response?.data?.detail || 'Batch analysis failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -79,9 +82,15 @@ const BatchAnalysis = () => {
             <h2 className="text-2xl font-bold text-foreground mb-4" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
               Analyze Multiple Profiles
             </h2>
-            <p className="text-sm text-[#4B5563] mb-6" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
+            <p className="text-sm text-muted-foreground mb-6" style={{ fontFamily: 'IBM Plex Sans, sans-serif' }}>
               Enter Instagram URLs (one per line, max 10). We'll automatically fetch and analyze all profiles.
             </p>
+
+            {error && (
+              <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-sm text-sm text-red-600 dark:text-red-400">
+                {error}
+              </div>
+            )}
 
             <div className="mb-6">
               <Label htmlFor="urls" className="text-sm font-medium text-foreground mb-2 block">
@@ -119,7 +128,7 @@ const BatchAnalysis = () => {
               animate={{ opacity: 1, y: 0 }}
               className="space-y-6"
             >
-              <div className="border border-border p-6 bg-background">
+              <div className="border border-border p-6 bg-card">
                 <h3 className="text-xl font-bold text-foreground mb-4" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                   Results Summary
                 </h3>
@@ -128,21 +137,21 @@ const BatchAnalysis = () => {
                     <CheckCircle className="w-6 h-6 text-[#00A651]" />
                     <div>
                       <p className="text-2xl font-bold text-foreground">{results.total_processed}</p>
-                      <p className="text-sm text-[#4B5563]">Successful</p>
+                      <p className="text-sm text-muted-foreground">Successful</p>
                     </div>
                   </div>
                   <div className="flex items-center space-x-3">
                     <XCircle className="w-6 h-6 text-[#FF3B30]" />
                     <div>
                       <p className="text-2xl font-bold text-foreground">{results.total_errors}</p>
-                      <p className="text-sm text-[#4B5563]">Failed</p>
+                      <p className="text-sm text-muted-foreground">Failed</p>
                     </div>
                   </div>
                 </div>
               </div>
 
               {results.results.length > 0 && (
-                <div className="border border-border bg-background overflow-hidden">
+                <div className="border border-border bg-card overflow-hidden">
                   <div className="p-6 border-b border-border">
                     <h3 className="text-xl font-bold text-foreground" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                       Analyzed Profiles
@@ -152,13 +161,13 @@ const BatchAnalysis = () => {
                     <table className="w-full">
                       <thead className="bg-muted">
                         <tr>
-                          <th className="px-6 py-3 text-left text-xs font-bold text-[#4B5563] uppercase">Business</th>
-                          <th className="px-6 py-3 text-left text-xs font-bold text-[#4B5563] uppercase">Category</th>
-                          <th className="px-6 py-3 text-left text-xs font-bold text-[#4B5563] uppercase">Score</th>
-                          <th className="px-6 py-3 text-left text-xs font-bold text-[#4B5563] uppercase">Interest</th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-muted-foreground uppercase">Business</th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-muted-foreground uppercase">Category</th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-muted-foreground uppercase">Score</th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-muted-foreground uppercase">Interest</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E7EB]">
+                      <tbody className="divide-y divide-border">
                         {results.results.map((analysis, index) => (
                           <motion.tr
                             key={index}
@@ -170,7 +179,7 @@ const BatchAnalysis = () => {
                             <td className="px-6 py-4 text-sm font-medium text-foreground">{analysis.business_name}</td>
                             <td className="px-6 py-4">
                               <span className={`px-2 py-1 text-xs font-bold rounded-sm ${
-                                analysis.category === 'B2B' ? 'bg-[#002FA7] text-white' : 'bg-[#FFD600] text-foreground'
+                                analysis.category === 'B2B' ? 'bg-[#002FA7] text-white' : 'bg-[#FFD600] text-[#0A0C10]'
                               }`}>
                                 {analysis.category}
                               </span>
@@ -179,7 +188,7 @@ const BatchAnalysis = () => {
                             <td className="px-6 py-4">
                               <span className={`px-2 py-1 text-xs font-bold rounded-sm ${
                                 analysis.interest_level === 'High' ? 'bg-[#00A651] text-white' :
-                                analysis.interest_level === 'Medium' ? 'bg-[#FFD600] text-foreground' :
+                                analysis.interest_level === 'Medium' ? 'bg-[#FFD600] text-[#0A0C10]' :
                                 'bg-[#4B5563] text-white'
                               }`}>
                                 {analysis.interest_level}
@@ -194,14 +203,14 @@ const BatchAnalysis = () => {
               )}
 
               {results.errors.length > 0 && (
-                <div className="border border-[#FF3B30] bg-background p-6">
+                <div className="border border-[#FF3B30] bg-card p-6">
                   <h3 className="text-xl font-bold text-[#FF3B30] mb-4" style={{ fontFamily: 'Cabinet Grotesk, sans-serif' }}>
                     Errors
                   </h3>
                   <div className="space-y-2">
-                    {results.errors.map((error, index) => (
-                      <div key={index} className="text-sm text-[#4B5563] p-3 bg-muted rounded-sm">
-                        <strong>{error.url}</strong>: {error.error}
+                    {results.errors.map((errItem, index) => (
+                      <div key={index} className="text-sm text-muted-foreground p-3 bg-muted rounded-sm">
+                        <strong>{errItem.url}</strong>: {errItem.error}
                       </div>
                     ))}
                   </div>
