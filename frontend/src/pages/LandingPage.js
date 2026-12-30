@@ -23,17 +23,17 @@ const LandingPage = () => {
   const [loading, setLoading] = useState(false);
 
   const handleAnalyze = () => {
-    if (!profile1Url) return;
+    if (!profile1Url.trim() || (comparisonMode && !profile2Url.trim())) return;
 
     const profile1Data = {
-      url: profile1Url,
+      url: profile1Url.trim(),
       bio: profile1Bio,
       captions: profile1Captions
     };
 
-    if (comparisonMode && profile2Url) {
+    if (comparisonMode) {
       const profile2Data = {
-        url: profile2Url,
+        url: profile2Url.trim(),
         bio: profile2Bio,
         captions: profile2Captions
       };
@@ -386,7 +386,7 @@ const LandingPage = () => {
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
               <Button
                 onClick={handleAnalyze}
-                disabled={!profile1Url || (comparisonMode && !profile2Url) || loading}
+                disabled={!profile1Url.trim() || (comparisonMode && !profile2Url.trim()) || loading}
                 className="bg-[#002FA7] hover:bg-[#001F75] text-white px-8 py-6 text-base font-semibold rounded-sm transition-all duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:shadow-xl"
                 data-testid="analyze-button"
               >
