@@ -213,3 +213,79 @@ a[href*="emergent.sh"] {
   opacity: 0 !important;
   pointer-events: none !important;
 }
+/* Responsive layout and interaction states */
+
+#root .min-h-screen:has([data-testid="analyze-button"]) {
+  --studio-blue: #174ecc;
+  background: radial-gradient(ellipse 66% 500px at 50% 0%, #4578ed14, transparent),hsl(var(--background));
+}
+.dark #root .min-h-screen:has([data-testid="analyze-button"]) { --studio-blue:#84acff; }
+#root header:has([data-testid="batch-nav-button"]) > div { padding-block:16px; }
+#root header:has([data-testid="batch-nav-button"]) button { border-radius:10px; min-height:40px; white-space:nowrap; }
+#root [data-testid="batch-nav-button"], #root [data-testid="scheduled-nav-button"] { color:var(--studio-blue); }
+#root .min-h-screen:has([data-testid="analyze-button"]) .max-w-3xl h2 {
+  font-size:clamp(2.25rem,4.6vw,4rem);
+  line-height:1.06;
+  letter-spacing:-.048em;
+}
+#root .min-h-screen:has([data-testid="analyze-button"]) h2 span.bg-clip-text { background:none; color:var(--studio-blue); padding-bottom:.07em; }
+#root .bg-card:has([data-testid$="-url-input"]) {
+  border-radius:20px;
+  min-width:0;
+  background: hsl(var(--card) / .94);
+  box-shadow:0 12px 40px #1027560c,inset 0 1px #ffffff12;
+}
+#root .bg-card:has([data-testid$="-url-input"]):focus-within { border-color:var(--studio-blue); }
+#root :is(input,textarea)[data-testid^="profile"] { border-radius:10px; line-height:1.55; min-height:44px; }
+#root [data-testid="analyze-button"] {
+  min-height:52px; height:auto; border-radius:14px;
+  box-shadow:0 6px 22px #2452cc24; white-space:normal;
+}
+#root .border:has(> [data-testid="comparison-mode-toggle"]) { border-radius:14px; flex-wrap:wrap; row-gap:8px; }
+@media(max-width:1050px) {
+  #root header:has([data-testid="batch-nav-button"]) { position:relative; }
+  #root header:has([data-testid="batch-nav-button"]) > div > div,
+  #root header .space-x-4:has([data-testid="batch-nav-button"]) { flex-wrap:wrap; gap:12px; }
+  #root header .space-x-4:has([data-testid="batch-nav-button"]) > * { margin-left:0; min-width:0; }
+}
+@media(max-width:680px) {
+  #root header .space-x-4:has([data-testid="batch-nav-button"]) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%;
+  }
+  #root header .space-x-4:has([data-testid="batch-nav-button"]) > a button { width:100%; padding:8px; justify-content:center; min-height:44px; font-size:.875rem; }
+  #root header .space-x-4:has([data-testid="batch-nav-button"]) > div { grid-column:1/-1; border:0; padding:0; flex-wrap:wrap; overflow-wrap:anywhere; }
+  #root .bg-card:has([data-testid$="-url-input"]) { padding:16px; }
+  #root .py-16:has([data-testid="analyze-button"]) { padding-block:32px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes surface-entry {
+    from { opacity: 0; translate: 0 6px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  .bg-card:has([data-testid$="-url-input"]) { animation: surface-entry 320ms cubic-bezier(.22,.75,.25,1) backwards; }
+  .bg-card:has([data-testid$="-url-input"]):nth-child(2) { animation-delay: 55ms; }
+  .bg-card:has([data-testid$="-url-input"]):nth-child(3) { animation-delay: 110ms; }
+  .bg-card:has([data-testid$="-url-input"]):nth-child(4) { animation-delay: 165ms; }
+  [data-testid="analyze-button"]:active:not(:disabled) { scale: .98; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root, #root *, #root *::before, #root *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+#root :is(a, button, input, textarea, select, [tabindex="0"]):focus-visible {
+  outline: 2px solid #628df8;
+  outline-offset: 3px;
+}
+#root :is(h1,h2,h3) { text-wrap: balance; }
+#root :is(code, time, .tabular-nums) { font-variant-numeric: tabular-nums slashed-zero; }
+@media (pointer: coarse) {
+  #root :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="password"], textarea, select) {
+    font-size: max(16px, 1rem);
+  }
+}
